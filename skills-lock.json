@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "skills": {
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c"
+    },
+    "git-commit": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/git-commit/SKILL.md",
+      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2"
+    },
+    "miuix-components": {
+      "source": "limczhh/miuix-skill",
+      "commit": "3e08d44132c30f6024c1448c91d281b314d1461c",
+      "sourceType": "github",
+      "skillPath": "miuix-components/SKILL.md",
+      "computedHash": "a32a6e522948d67276e585fb793f1d0d3c0eddb1be90b3d2a2291cf5fd228ab6"
+    },
+    "miuix-guidelines": {
+      "source": "limczhh/miuix-skill",
+      "commit": "3e08d44132c30f6024c1448c91d281b314d1461c",
+      "sourceType": "github",
+      "skillPath": "miuix-guidelines/SKILL.md",
+      "computedHash": "f5f1e1ebc4124b527cdb58e9a02dd6c7f84fb17fb01b653fa9c843bb70f41feb"
+    }
+  }
+}
