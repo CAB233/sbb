@@ -28,6 +28,13 @@
       "sourceType": "github",
       "skillPath": "miuix-guidelines/SKILL.md",
       "computedHash": "f5f1e1ebc4124b527cdb58e9a02dd6c7f84fb17fb01b653fa9c843bb70f41feb"
+    },
+    "vue-best-practices": {
+      "source": "vuejs-ai/skills",
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "sourceType": "github",
+      "skillPath": "skills/vue-best-practices/SKILL.md",
+      "computedHash": "2b4ee45c8b9d77d99896c510ca1c0ecb56914b7bdda84dcbd872f3941d3b9f54"
     }
   }
 }
