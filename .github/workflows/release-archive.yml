@@ -38,13 +38,13 @@ jobs:
             archive: sing-box-dashboard-system-fonts.zip
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -114,7 +114,7 @@ jobs:
           ls -lh "release-assets/${ARCHIVE_NAME}"
 
       - name: Upload variant archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: archive-${{ matrix.variant }}
           path: release-assets/${{ matrix.archive }}
@@ -126,7 +126,7 @@ jobs:
 
     steps:
       - name: Download variant archives
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: archive-*
           merge-multiple: true
@@ -140,7 +140,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Upload combined release archives
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sing-box-dashboard-archives
           path: release-assets/*
@@ -157,7 +157,7 @@ jobs:
 
     steps:
       - name: Download combined release archives
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: sing-box-dashboard-archives
           path: release-assets
@@ -220,7 +220,7 @@ jobs:
           '
 
       - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           target_commitish: ${{ github.ref_type == 'tag' && '' || github.sha }}
