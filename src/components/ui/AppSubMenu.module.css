@@ -1,0 +1,3 @@
+.submenu-flip:global(.menu.submenu-panel) {
+  inset-inline: 100% auto;
+}

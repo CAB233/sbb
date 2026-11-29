@@ -1,0 +1,25 @@
+.drawer-title {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  margin: 0 0 var(--space-6);
+}
+
+.drawer-accessory {
+  margin-inline-start: auto;
+}
+
+.mobile-bar :global(.m-top-app-bar__title) {
+  max-width: calc(100% - 112px);
+}
+
+.mobile-bar :global(.m-top-app-bar__title .m-text) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-rich-title {
+  padding: 0 var(--space-16) var(--space-8);
+}

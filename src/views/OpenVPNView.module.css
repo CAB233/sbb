@@ -1,11 +1,23 @@
+.detail-lines {
+  padding: var(--space-4) var(--space-16);
+}
+
+.detail-lines :global(.data-line) {
+  padding: var(--space-12) 0;
+}
+
+.detail-lines :global(.data-line + .data-line) {
+  border-top: 1px solid var(--border);
+}
+
 .state-value {
   display: inline-flex;
   gap: var(--space-8);
   align-items: center;
 }
 
-.auth-card {
-  padding: var(--space-14);
+.auth-card :global(.m-card) {
+  padding: var(--space-16);
 }
 
 .auth-form {

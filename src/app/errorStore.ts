@@ -1,37 +1,28 @@
-import { useSyncExternalStore } from "react";
+import { shallowRef, type ShallowRef } from "vue";
 
 import { describeError } from "../api/stream";
 
 let queue: string[] = [];
-const listeners = new Set<() => void>();
+const currentError = shallowRef<string | null>(null);
 
-function emit() {
-  for (const listener of listeners) {
-    listener();
-  }
+function sync() {
+  currentError.value = queue[0] ?? null;
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function showError(error: unknown) {
+export function showError(error: unknown): void {
   const message = describeError(error).message;
   if (queue.includes(message)) {
     return;
   }
   queue = [...queue, message];
-  emit();
+  sync();
 }
 
-export function dismissError() {
+export function dismissError(): void {
   queue = queue.slice(1);
-  emit();
+  sync();
 }
 
-export function useCurrentError(): string | null {
-  return useSyncExternalStore(subscribe, () => queue[0] ?? null);
+export function useCurrentError(): Readonly<ShallowRef<string | null>> {
+  return currentError;
 }

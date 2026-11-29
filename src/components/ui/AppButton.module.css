@@ -1,0 +1,25 @@
+.app-button {
+  gap: var(--space-8);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.app-button:global(.m-button) {
+  min-height: var(--control-height);
+  padding: 0 var(--space-16);
+  font-size: var(--text-base);
+}
+
+.app-button:global(.btn-small) {
+  min-width: auto;
+  min-height: 28px;
+  padding: 0 var(--space-12);
+  font-size: var(--text-sm);
+  border-radius: var(--radius-control);
+}
+
+.app-button:global(.btn-danger) {
+  color: var(--danger);
+  background: var(--danger-soft);
+}

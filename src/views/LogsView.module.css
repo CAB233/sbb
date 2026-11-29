@@ -9,8 +9,9 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 :global(.page):not(:global(.page-full)) .log-view {
@@ -27,13 +28,13 @@
   border-radius: var(--radius-xs);
 }
 
-[dir="rtl"] .log-view {
+:global([dir="rtl"]) .log-view {
   direction: ltr;
   unicode-bidi: isolate;
 }
 
 @media (max-width: 720px) {
   :global(.page):not(:global(.page-full)) .log-view {
-      height: calc(100dvh - 230px);
-    }
+    height: calc(100dvh - 230px);
+  }
 }

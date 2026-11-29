@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
     <meta name="color-scheme" content="light dark" />
     <!-- iOS 26 Safari ignores theme-color and samples #statusbar-tint instead. -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f0f0f0" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#181818" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="sing-box" />
@@ -22,6 +22,7 @@
             (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         } catch (e) {}
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.classList.toggle("m-theme-dark", dark);
       })();
       (function () {
         try {
@@ -38,12 +39,10 @@
               return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
             };
             var luminance = 0.2126 * lin(0) + 0.7152 * lin(1) + 0.0722 * lin(2);
+            var onAccent = luminance > 0.45 ? "#1a1a1a" : "#ffffff";
             document.documentElement.dataset.accent = "custom";
             document.documentElement.style.setProperty("--custom-accent", accent);
-            document.documentElement.style.setProperty(
-              "--on-accent",
-              luminance > 0.45 ? "#1a1a1a" : "#ffffff"
-            );
+            document.documentElement.style.setProperty("--on-accent", onAccent);
           }
         } catch (e) {}
       })();
@@ -86,6 +85,6 @@
     <!-- iOS 26 Safari samples this fixed element for the status bar tint. -->
     <div id="statusbar-tint" class="statusbar-tint" aria-hidden="true"></div>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,27 @@
+.app-icon-button {
+  --m-icon-button-min-width: var(--control-height);
+  --m-icon-button-min-height: var(--control-height);
+  --m-icon-button-radius: var(--radius-pill);
+
+  color: var(--text-secondary);
+}
+
+.app-icon-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.active {
+  --m-icon-button-bg: var(--m-color-tertiary-container, var(--accent-soft));
+
+  color: var(--m-color-on-tertiary-container, var(--accent-strong));
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled) {
+  --m-icon-button-bg: var(--danger-soft);
+
+  color: var(--danger);
+}

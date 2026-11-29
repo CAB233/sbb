@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { computed, inject, provide, toValue, type ComputedRef, type InjectionKey, type MaybeRefOrGetter } from "vue";
 
 export const MIN_API_VERSION = {
   usbip: 2,
@@ -20,8 +20,24 @@ export function makeCapabilities(apiVersion: number | null): ServerCapabilities 
   };
 }
 
-export const CapabilitiesContext = createContext<ServerCapabilities>(makeCapabilities(null));
+const DEFAULT_CAPABILITIES = computed(() => makeCapabilities(null));
 
-export function useSupportsCapability(capability: Capability): boolean {
-  return useContext(CapabilitiesContext).supports(capability);
+export const CapabilitiesKey: InjectionKey<ComputedRef<ServerCapabilities>> =
+  Symbol("capabilities");
+
+export function provideCapabilities(
+  capabilities: MaybeRefOrGetter<ServerCapabilities>,
+): ComputedRef<ServerCapabilities> {
+  const value = computed(() => toValue(capabilities));
+  provide(CapabilitiesKey, value);
+  return value;
+}
+
+export function useCapabilities(): ComputedRef<ServerCapabilities> {
+  return inject(CapabilitiesKey, DEFAULT_CAPABILITIES);
+}
+
+export function useSupportsCapability(capability: Capability): ComputedRef<boolean> {
+  const capabilities = useCapabilities();
+  return computed(() => capabilities.value.supports(capability));
 }

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { computed, shallowRef, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
 
 import type { DaemonApi } from "../api/daemon";
 import type { DesktopHost, DesktopTaildropFile } from "../app/desktop";
@@ -31,27 +31,12 @@ interface Session {
 }
 
 const sessions: Session[] = [];
-const listeners = new Set<() => void>();
-let snapshot: TaildropSendSessionState[] = [];
+const snapshot = shallowRef<TaildropSendSessionState[]>([]);
 let sequence = 0;
 let subscribedHost: DesktopHost | null = null;
 
 function publish() {
-  snapshot = sessions.map((session) => session.state);
-  for (const listener of listeners) {
-    listener();
-  }
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getSnapshot(): TaildropSendSessionState[] {
-  return snapshot;
+  snapshot.value = sessions.map((session) => session.state);
 }
 
 function updateSession(
@@ -131,16 +116,25 @@ function createSession(
 }
 
 export function useTaildropSendSessions(
-  api: DaemonApi,
-  endpointTag: string,
-): TaildropSendSessionState[] {
-  const all = useSyncExternalStore(subscribe, getSnapshot);
-  return all.filter((session) => session.api === api && session.endpointTag === endpointTag);
+  api: MaybeRefOrGetter<DaemonApi>,
+  endpointTag: MaybeRefOrGetter<string>,
+): ComputedRef<TaildropSendSessionState[]> {
+  return computed(() => {
+    const currentApi = toValue(api);
+    const currentTag = toValue(endpointTag);
+    return snapshot.value.filter(
+      (session) => session.api === currentApi && session.endpointTag === currentTag,
+    );
+  });
 }
 
-export function useTaildropSendFailures(api: DaemonApi): TaildropSendSessionState[] {
-  const all = useSyncExternalStore(subscribe, getSnapshot);
-  return all.filter((session) => session.api === api && session.error !== "");
+export function useTaildropSendFailures(
+  api: MaybeRefOrGetter<DaemonApi>,
+): ComputedRef<TaildropSendSessionState[]> {
+  return computed(() => {
+    const currentApi = toValue(api);
+    return snapshot.value.filter((session) => session.api === currentApi && session.error !== "");
+  });
 }
 
 export function dismissTaildropSend(id: number): void {

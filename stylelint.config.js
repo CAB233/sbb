@@ -15,6 +15,12 @@ export default {
     "selector-no-vendor-prefix": null,
     "media-feature-name-no-vendor-prefix": null,
     "media-feature-range-notation": "prefix",
+    "selector-class-pattern": [
+      "^([a-z][a-z0-9]*(-[a-z0-9]+)*|m-[a-z0-9-]+(__[a-z0-9-]+)?(--[a-z0-9-]+)?)$",
+      {
+        message: (selector) => `Expected class selector "${selector}" to be kebab-case (or miuix-vue m-* BEM)`,
+      },
+    ],
 
     "color-no-hex": true,
     "scale-unlimited/declaration-strict-value": [
@@ -30,9 +36,10 @@ export default {
   },
   overrides: [
     {
-      files: ["src/styles/globals.css"],
+      files: ["src/styles/globals.css", "src/styles/fonts.css", "src/styles/fonts-system.css"],
       rules: {
         "color-no-hex": null,
+        "import-notation": null,
         "scale-unlimited/declaration-strict-value": null,
       },
     },

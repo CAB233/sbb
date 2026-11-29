@@ -1,0 +1,30 @@
+.trigger {
+  justify-content: flex-start;
+}
+
+.trigger-icon {
+  margin-inline-start: auto;
+  color: var(--text-faint);
+}
+
+.picker-preview-row {
+  display: flex;
+  gap: var(--space-10);
+  align-items: center;
+  margin-top: var(--space-14);
+}
+
+.picker-swatch {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+
+.picker-hex {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}

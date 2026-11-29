@@ -1,7 +1,7 @@
 .card-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-14);
+  gap: var(--space-12);
 }
 
 .card-grid :global(.wide) {
@@ -10,11 +10,13 @@
 
 .metric {
   composes: text-metric from global;
+  font-family: var(--font-mono);
 }
 
 .metric-sub {
   margin-bottom: var(--space-8);
-  font-size: var(--text-base);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
@@ -44,8 +46,11 @@
   opacity: 0.7;
 }
 
-.card-manage-row .drag-handle {
+.drag-handle {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
   color: var(--text-faint);
   touch-action: none;
   cursor: grab;
@@ -55,28 +60,52 @@
   cursor: grabbing;
 }
 
-.card-manage-row > :global(.icon) {
+.row-icon {
   color: var(--text-secondary);
 }
 
 .card-manage-title {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
 
-[dir="rtl"] .metric, [dir="rtl"] .metric-sub {
+.reorder-buttons {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.reorder-button {
+  --m-icon-button-min-width: 28px;
+  --m-icon-button-min-height: 28px;
+}
+
+.reset-button {
+  margin-inline-end: auto;
+}
+
+.sheet-footer {
+  padding-bottom: calc(var(--space-16) + env(safe-area-inset-bottom, 0px));
+}
+
+:global([dir="rtl"]) .metric,
+:global([dir="rtl"]) .metric-sub {
   direction: ltr;
   unicode-bidi: isolate;
 }
 
 @media (max-width: 360px) {
   .card-grid {
-      grid-template-columns: 1fr;
-    }
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {
   .card-grid {
-      gap: var(--space-10);
-    }
+    gap: var(--space-10);
+  }
 }

@@ -1,5 +1,6 @@
 .update-dialog {
   width: 560px;
+  max-width: 100%;
 }
 
 .release-notes {
@@ -14,40 +15,6 @@
 
 .progress-row {
   margin-top: var(--space-14);
-}
-
-.progress-track {
-  position: relative;
-  height: 4px;
-  overflow: hidden;
-  background: var(--inset);
-  border-radius: var(--radius-pill);
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-  transition: width 0.15s ease-out;
-}
-
-.progress-indeterminate {
-  position: absolute;
-  width: 40%;
-  height: 100%;
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-  animation: update-progress-slide 1.2s ease-in-out infinite;
-}
-
-@keyframes update-progress-slide {
-  0% {
-    inset-inline-start: -40%;
-  }
-
-  100% {
-    inset-inline-start: 100%;
-  }
 }
 
 .actions-spacer {

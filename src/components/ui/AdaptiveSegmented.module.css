@@ -1,0 +1,36 @@
+.container {
+  position: relative;
+  width: 100%;
+}
+
+.tab-wrap {
+  width: 100%;
+}
+
+:global([dir="rtl"]) .tab-wrap :global(.m-tab-row) {
+  direction: ltr;
+}
+
+.tab-wrap :global(.m-tab-row--contour .m-tab-row__scroll) {
+  background: var(--inset);
+  border-radius: var(--radius-card);
+}
+
+.tab-wrap :global(.m-tab-row__indicator) {
+  background: var(--card);
+  box-shadow: var(--shadow-control);
+}
+
+.tab-wrap :global(.m-tab-row__item) {
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}
+
+.tab-wrap :global(.m-tab-row__item--selected) {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.measure-inner {
+  height: auto;
+}

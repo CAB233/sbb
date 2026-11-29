@@ -1,0 +1,18 @@
+.top-bar :global(.m-top-app-bar__title) {
+  max-width: calc(100% - 120px);
+}
+
+.top-bar :global(.m-top-app-bar__title .m-text) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar :global(.m-top-app-bar__actions) {
+  gap: var(--space-4);
+}
+
+.rich-title {
+  padding: 0 var(--space-16) var(--space-8);
+}

@@ -1,69 +1,115 @@
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  margin-bottom: var(--space-14);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-10);
+  align-items: center;
+}
+
+.state-segmented {
+  flex: 1;
+  min-width: 180px;
+}
+
+.clash-hint {
+  margin-bottom: var(--space-12);
+}
+
+.limit-hint {
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.connection-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.connection-card {
+  --m-card-color: var(--card);
+}
+
+.connection-card :global(.m-card) {
+  padding: var(--space-12) var(--space-14);
+  cursor: pointer;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition-fast);
+}
+
+.connection-card:hover :global(.m-card) {
+  border-color: var(--border-strong);
+}
+
 .connection-row {
   composes: text-mono from global;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   width: 100%;
-  padding: var(--space-10) var(--space-14);
-  margin-bottom: var(--space-8);
   text-align: start;
-  cursor: pointer;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  transition: border-color var(--transition-fast);
-}
-
-.connection-row:hover {
-  border-color: var(--border-strong);
 }
 
 .head {
   composes: text-headline from global;
-}
-
-.connection-row .head {
   display: flex;
   gap: var(--space-8);
   align-items: center;
 }
 
-.connection-row .head .destination {
+.destination {
   overflow: hidden;
   text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
   white-space: nowrap;
 }
 
-.connection-row .head .spacer {
+.spacer {
   flex: 1;
 }
 
-.connection-row .columns {
+.columns {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-20);
   color: var(--text-secondary);
 }
 
-.connection-row .columns > div {
+.columns > div {
   display: flex;
   flex-direction: column;
   gap: var(--space-px);
   min-width: 90px;
 }
 
-.connection-row .columns .right {
+.right {
   margin-inline-start: auto;
   text-align: end;
 }
 
-[dir="rtl"] .connection-row {
-  direction: ltr;
-  unicode-bidi: isolate;
+.detail-id {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-4);
+  font-family: var(--font-mono);
 }
 
 .divider {
   margin: var(--space-14) 0;
   border: 0;
   border-top: 1px solid var(--border);
+}
+
+:global([dir="rtl"]) .connection-row {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

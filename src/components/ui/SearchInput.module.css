@@ -1,0 +1,12 @@
+.search-field::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear-button {
+  --m-icon-button-min-width: 28px;
+  --m-icon-button-min-height: 28px;
+
+  position: absolute;
+  inset-inline-end: 8px;
+  color: var(--text-faint);
+}

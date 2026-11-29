@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { computed, ref, toValue, watchEffect, type ComputedRef, type MaybeRefOrGetter } from "vue";
 
 import { serverConnectUrl } from "../api/config";
 import {
@@ -22,30 +22,38 @@ const DIAGNOSIS_MESSAGES: Record<ConnectionDiagnosis, MessageKey> = {
 };
 
 export function useDiagnosedConnectError(
-  message: string | null,
-  serverUrl: string,
-): string | null {
+  message: MaybeRefOrGetter<string | null>,
+  serverUrl: MaybeRefOrGetter<string>,
+): ComputedRef<string | null> {
   const { t } = useI18n();
-  const opaque = message !== null && isOpaqueNetworkError(message);
-  const [diagnosis, setDiagnosis] = useState<ConnectionDiagnosis | null>(null);
-  useEffect(() => {
-    setDiagnosis(null);
-    if (!opaque) {
+  const diagnosis = ref<ConnectionDiagnosis | null>(null);
+
+  watchEffect((onCleanup) => {
+    const currentMessage = toValue(message);
+    const currentUrl = toValue(serverUrl);
+    diagnosis.value = null;
+    if (currentMessage === null || !isOpaqueNetworkError(currentMessage)) {
       return;
     }
     const controller = new AbortController();
-    void diagnoseConnection(serverConnectUrl(serverUrl), controller.signal).then((result) => {
+    void diagnoseConnection(serverConnectUrl(currentUrl), controller.signal).then((result) => {
       if (!controller.signal.aborted) {
-        setDiagnosis(() => result);
+        diagnosis.value = result;
       }
     });
-    return () => controller.abort();
-  }, [opaque, message, serverUrl]);
-  if (message === null) {
-    return null;
-  }
-  if (isUnknownServiceError(message)) {
-    return `${message} — ${t("This is not a sing-box API service, or the path is incorrect.")}`;
-  }
-  return diagnosis === null ? message : `${message} — ${t(DIAGNOSIS_MESSAGES[diagnosis])}`;
+    onCleanup(() => controller.abort());
+  });
+
+  return computed(() => {
+    const currentMessage = toValue(message);
+    if (currentMessage === null) {
+      return null;
+    }
+    if (isUnknownServiceError(currentMessage)) {
+      return `${currentMessage} — ${t("This is not a sing-box API service, or the path is incorrect.")}`;
+    }
+    return diagnosis.value === null
+      ? currentMessage
+      : `${currentMessage} — ${t(DIAGNOSIS_MESSAGES[diagnosis.value])}`;
+  });
 }

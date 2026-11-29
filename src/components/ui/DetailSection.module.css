@@ -1,0 +1,25 @@
+.header {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+}
+
+.accessory {
+  margin-inline-start: auto;
+}
+
+.section-card :global(.m-card) {
+  padding: var(--space-4) var(--space-16);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.section-card :global(.data-line) {
+  padding: var(--space-12) 0;
+}
+
+.section-card :global(.data-line + .data-line) {
+  border-top: 1px solid var(--border);
+}

@@ -117,12 +117,9 @@
   justify-content: center;
   width: var(--control-height);
   height: var(--control-height);
+  color: var(--text-secondary);
   background: var(--hover);
   border-radius: var(--radius-md);
-}
-
-.toolbar-spinner :global(.spinner) {
-  border-top-color: var(--text-secondary);
 }
 
 .toolbar-uptime {

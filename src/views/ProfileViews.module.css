@@ -10,13 +10,25 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: var(--space-8) var(--space-10);
-  font-size: var(--text-base);
+  min-height: 44px;
+  padding: var(--space-10) var(--space-14);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
   color: var(--text);
   cursor: pointer;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  background: var(--inset);
+  border: 0;
+  border-radius: var(--radius-card);
+  transition: background var(--transition-fast);
+}
+
+.profile-selector:hover {
+  background: var(--inset-high);
+}
+
+.profile-selector:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .profile-selector-name {
@@ -46,17 +58,33 @@
 }
 
 .profile-actions {
-  margin-top: var(--space-10);
+  margin-top: var(--space-12);
+}
+
+.proxy-icon {
+  color: var(--text-secondary);
+}
+
+.leading-action {
+  margin-inline-end: auto;
 }
 
 .profile-picker-dialog {
-  width: min(480px, 90vw);
+  width: 100%;
 }
 
 .profile-picker-header {
   display: flex;
+  gap: var(--space-8);
   align-items: center;
   justify-content: space-between;
+  margin-bottom: var(--space-12);
+}
+
+.profile-picker-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
 }
 
 .profile-list {
@@ -72,31 +100,49 @@
   display: flex;
   gap: var(--space-8);
   align-items: center;
-  padding: var(--space-6) var(--space-10);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  padding: var(--space-8) var(--space-12);
+  background: var(--inset);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.profile-row.selected {
+  border-color: var(--accent-soft);
 }
 
 .profile-row.dragging {
-  background: var(--hover);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .drag-handle {
   display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
   justify-content: center;
-  width: 16px;
+  width: 24px;
+  height: 24px;
   color: var(--text-faint);
   touch-action: none;
   cursor: grab;
+  border-radius: var(--radius-sm);
+}
+
+.drag-handle:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.profile-row.dragging .drag-handle {
+  cursor: grabbing;
 }
 
 .profile-check {
   display: inline-flex;
   flex-shrink: 0;
-  width: 16px;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
   color: var(--accent);
 }
 
@@ -111,8 +157,8 @@
   color: var(--text);
   text-align: start;
   cursor: pointer;
-  background: none;
-  border: none;
+  background: transparent;
+  border: 0;
 }
 
 .profile-row-main:disabled {
@@ -124,6 +170,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--text-base);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
@@ -134,10 +181,15 @@
   align-items: center;
 }
 
+.sheet-footer {
+  padding-bottom: calc(var(--space-16) + env(safe-area-inset-bottom, 0px));
+}
+
 .profile-editor-window {
   display: flex;
   flex-direction: column;
   height: 100%;
+  background: var(--surface);
 }
 
 .profile-editor-content {
@@ -152,12 +204,13 @@
   flex: 1;
   width: 100%;
   min-height: 0;
+  text-align: left;
+  direction: ltr;
 }
 
 .profile-editor-content .editor-banner {
   align-items: center;
-  margin-top: var(--space-10);
-  margin-bottom: 0;
+  margin: var(--space-10) var(--space-10) 0;
 }
 
 .editor-banner-message {
@@ -173,6 +226,9 @@
   gap: var(--space-6);
   align-items: center;
   padding: var(--space-6) var(--space-10);
+  padding-right: max(var(--space-10), env(safe-area-inset-right, 0px));
+  padding-bottom: max(var(--space-6), env(safe-area-inset-bottom, 0px));
+  padding-left: max(var(--space-10), env(safe-area-inset-left, 0px));
   overflow: auto hidden;
   scrollbar-width: none;
   background: var(--surface);
@@ -188,16 +244,16 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
+  min-width: 34px;
   height: var(--control-height);
-  padding: 0 var(--space-8);
+  padding: 0 var(--space-10);
   font-size: var(--text-md);
   line-height: 1;
   color: var(--text);
   cursor: pointer;
   user-select: none;
   background: var(--hover);
-  border: none;
+  border: 0;
   border-radius: var(--radius-control);
   transition: background var(--transition-fast);
 }
@@ -221,7 +277,7 @@
   height: 5px;
   margin: 0 var(--space-2);
   background: var(--text-faint);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   opacity: 0.5;
 }
 

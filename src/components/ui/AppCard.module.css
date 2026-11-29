@@ -1,0 +1,26 @@
+.app-card :global(.m-card) {
+  padding: var(--space-16) var(--space-20);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.no-padding :global(.m-card) {
+  padding: 0;
+}
+
+.overflow-visible :global(.m-card) {
+  overflow: visible;
+}
+
+@media (max-width: 720px) {
+  .app-card :global(.m-card) {
+    padding: var(--space-16);
+  }
+
+  .no-padding :global(.m-card) {
+    padding: 0;
+  }
+}

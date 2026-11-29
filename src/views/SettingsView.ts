@@ -1,0 +1,9 @@
+export { default as SettingsView } from "./settings/SettingsView.vue";
+export { default as AppSettingsView } from "./settings/AppSettingsView.vue";
+export { default as CoreView } from "./settings/CoreView.vue";
+export { default as PreferencesView } from "./settings/PreferencesView.vue";
+export { default as TerminalConfigurationView } from "./settings/TerminalConfigurationView.vue";
+export { default as TerminalThemePickerView } from "./settings/TerminalThemePickerView.vue";
+export { default as TerminalThemeEditorView } from "./settings/TerminalThemeEditorView.vue";
+export { default as ServersView } from "./settings/ServersView.vue";
+export { default as ServerDialog } from "./settings/ServerDialog.vue";

@@ -1,10 +1,17 @@
-import { useEffect, useReducer, useRef } from "react";
+import {
+  computed,
+  onScopeDispose,
+  ref,
+  toValue,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+} from "vue";
 
 import type { BidirectionalStream, GrpcStatus } from "../api/bidirectional";
 import type { DaemonApi } from "../api/daemon";
 import { showError } from "../app/errorStore";
 import { useI18n, type Translate } from "../app/i18n";
-import { useLatestRef } from "../app/useLatest";
 import {
   StartedService,
   USBProviderMessageSchema,
@@ -432,42 +439,53 @@ export interface PermittedDevice {
 export interface UsbipProvider {
   available: boolean;
   reason?: WebUsbUnavailableReason;
-  devices: ProvidedDevice[];
-  endError: string | null;
-  reconnectPending: boolean;
-  detachedBusIds: string[];
+  devices: ComputedRef<ProvidedDevice[]>;
+  endError: ComputedRef<string | null>;
+  reconnectPending: ComputedRef<boolean>;
+  detachedBusIds: ComputedRef<string[]>;
   listPermitted: () => Promise<PermittedDevice[]>;
   attachPermitted: (device: USBDevice) => Promise<void>;
   connectNew: () => Promise<void>;
   detach: (deviceId: string) => void;
 }
 
-export function useUsbipProvider(api: DaemonApi, serverTag: string): UsbipProvider {
+export function useUsbipProvider(
+  api: MaybeRefOrGetter<DaemonApi>,
+  serverTag: MaybeRefOrGetter<string>,
+): UsbipProvider {
   const status = webusbStatus();
   const { t } = useI18n();
-  const sessionRef = useRef<UsbipProviderSession | null>(null);
-  const [, forceUpdate] = useReducer((n: number) => n + 1, 0);
+  let session: UsbipProviderSession | null = null;
+  const revision = ref(0);
 
-  const translateRef = useLatestRef(t);
+  const bump = () => {
+    revision.value += 1;
+  };
 
-  useEffect(() => {
-    return () => {
-      sessionRef.current?.close();
-      sessionRef.current = null;
-    };
-  }, [api, serverTag]);
+  const closeSession = () => {
+    session?.close();
+    session = null;
+    bump();
+  };
+
+  watch([() => toValue(api), () => toValue(serverTag)], closeSession);
+  onScopeDispose(() => {
+    session?.close();
+    session = null;
+  });
 
   const ensureSession = (): UsbipProviderSession => {
-    if (!sessionRef.current || sessionRef.current.closed) {
-      sessionRef.current = new UsbipProviderSession(
-        api,
-        serverTag,
-        forceUpdate,
+    if (!session || session.closed) {
+      session = new UsbipProviderSession(
+        toValue(api),
+        toValue(serverTag),
+        bump,
         showError,
-        (key, params) => translateRef.current(key, params),
+        (key, params) => t(key, params),
       );
+      bump();
     }
-    return sessionRef.current;
+    return session;
   };
 
   const listPermitted = async (): Promise<PermittedDevice[]> => {
@@ -480,7 +498,7 @@ export function useUsbipProvider(api: DaemonApi, serverTag: string): UsbipProvid
     } catch {
       return [];
     }
-    const attached = sessionRef.current?.attachedDevices() ?? new Set<USBDevice>();
+    const attached = session?.attachedDevices() ?? new Set<USBDevice>();
     const identityCounts = new Map<string, number>();
     return devices.map((device) => {
       const identity = [
@@ -522,16 +540,36 @@ export function useUsbipProvider(api: DaemonApi, serverTag: string): UsbipProvid
   };
 
   const detach = (deviceId: string) => {
-    void sessionRef.current?.detach(deviceId);
+    void session?.detach(deviceId);
   };
+
+  const devices = computed<ProvidedDevice[]>(() => {
+    void revision.value;
+    return session ? [...session.devices.values()] : [];
+  });
+
+  const endError = computed<string | null>(() => {
+    void revision.value;
+    return session?.endError ?? null;
+  });
+
+  const reconnectPending = computed<boolean>(() => {
+    void revision.value;
+    return session?.reconnectPending() ?? false;
+  });
+
+  const detachedBusIds = computed<string[]>(() => {
+    void revision.value;
+    return session?.recentlyDetachedBusIds() ?? [];
+  });
 
   return {
     available: status.available,
     reason: status.available ? undefined : status.reason,
-    devices: sessionRef.current ? [...sessionRef.current.devices.values()] : [],
-    endError: sessionRef.current?.endError ?? null,
-    reconnectPending: sessionRef.current?.reconnectPending() ?? false,
-    detachedBusIds: sessionRef.current?.recentlyDetachedBusIds() ?? [],
+    devices,
+    endError,
+    reconnectPending,
+    detachedBusIds,
     listPermitted,
     attachPermitted,
     connectNew,

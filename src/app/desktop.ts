@@ -1,12 +1,22 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-
 import type { Transport } from "@connectrpc/connect";
+import {
+  computed,
+  inject,
+  provide,
+  shallowRef,
+  toValue,
+  watch,
+  watchEffect,
+  type ComputedRef,
+  type InjectionKey,
+  type MaybeRefOrGetter,
+  type ShallowRef,
+} from "vue";
 
 import type { StreamSnapshot } from "../api/stream";
 import type { NetworkQualityTestProgress, STUNTestProgress } from "../gen/daemon/started_service_pb";
 import type { PreferenceStorage } from "../lib/storage";
 import { showError } from "./errorStore";
-import { useLatestRef } from "./useLatest";
 
 export type DaemonConnectionPhase =
   | "connecting"
@@ -366,43 +376,62 @@ export interface DesktopHost {
   onTaildropSendRequested(listener: (files: DesktopTaildropFile[]) => void): () => void;
 }
 
-export const DesktopHostContext = createContext<DesktopHost | null>(null);
+const DEFAULT_DESKTOP_HOST = computed<DesktopHost | null>(() => null);
+const DEFAULT_DESKTOP_LOCAL = computed(() => false);
 
-export function useDesktopHost(): DesktopHost | null {
-  return useContext(DesktopHostContext);
+export const DesktopHostKey: InjectionKey<ComputedRef<DesktopHost | null>> = Symbol("desktopHost");
+export const DesktopLocalKey: InjectionKey<ComputedRef<boolean>> = Symbol("desktopLocal");
+
+export function provideDesktopHost(
+  host: MaybeRefOrGetter<DesktopHost | null>,
+): ComputedRef<DesktopHost | null> {
+  const value = computed(() => toValue(host));
+  provide(DesktopHostKey, value);
+  return value;
 }
 
-export const DesktopLocalContext = createContext(false);
-
-export function useLocalDesktopHost(): DesktopHost | null {
-  const host = useContext(DesktopHostContext);
-  const local = useContext(DesktopLocalContext);
-  return local ? host : null;
+export function useDesktopHost(): ComputedRef<DesktopHost | null> {
+  return inject(DesktopHostKey, DEFAULT_DESKTOP_HOST);
 }
 
-export function useDaemonConnection(host: DesktopHost): DaemonConnectionState {
-  const [state, setState] = useState<DaemonConnectionState>({ phase: "connecting" });
+export function provideDesktopLocal(local: MaybeRefOrGetter<boolean>): ComputedRef<boolean> {
+  const value = computed(() => toValue(local));
+  provide(DesktopLocalKey, value);
+  return value;
+}
 
-  useEffect(() => {
+export function useLocalDesktopHost(): ComputedRef<DesktopHost | null> {
+  const host = useDesktopHost();
+  const local = inject(DesktopLocalKey, DEFAULT_DESKTOP_LOCAL);
+  return computed(() => (local.value ? host.value : null));
+}
+
+export function useDaemonConnection(
+  host: MaybeRefOrGetter<DesktopHost>,
+): Readonly<ShallowRef<DaemonConnectionState>> {
+  const state = shallowRef<DaemonConnectionState>({ phase: "connecting" });
+
+  watchEffect((onCleanup) => {
+    const current = toValue(host);
     let stale = false;
     let pushed = false;
-    const unsubscribe = host.daemon.onStateChanged((value) => {
+    const unsubscribe = current.daemon.onStateChanged((value) => {
       pushed = true;
-      setState(() => value);
+      state.value = value;
     });
-    host.daemon
+    current.daemon
       .getState()
       .then((value) => {
         if (!stale && !pushed) {
-          setState(() => value);
+          state.value = value;
         }
       })
       .catch(() => {});
-    return () => {
+    onCleanup(() => {
       stale = true;
       unsubscribe();
-    };
-  }, [host]);
+    });
+  });
 
   return state;
 }
@@ -413,47 +442,54 @@ export interface RemoteSessionFailure {
 }
 
 export function useRemoteSession(
-  monitor: StreamSnapshot<unknown> | null,
+  monitor: MaybeRefOrGetter<StreamSnapshot<unknown> | null>,
   onEnd: (failure: RemoteSessionFailure) => void,
-) {
-  const onEndRef = useLatestRef(onEnd);
-  const hadConnected = useRef(false);
-  const phase = monitor?.phase ?? null;
-  const errorMessage = monitor?.error;
+): void {
+  let hadConnected = false;
 
-  useEffect(() => {
-    if (phase === "active") {
-      hadConnected.current = true;
-    } else if (phase === "error") {
-      onEndRef.current({ hadConnected: hadConnected.current, message: errorMessage ?? "" });
-    }
-  }, [onEndRef, phase, errorMessage]);
+  watch(
+    () => {
+      const current = toValue(monitor);
+      return [current?.phase ?? null, current?.error ?? ""] as const;
+    },
+    ([phase, errorMessage]) => {
+      if (phase === "active") {
+        hadConnected = true;
+      } else if (phase === "error") {
+        onEnd({ hadConnected, message: errorMessage });
+      }
+    },
+    { immediate: true },
+  );
 }
 
-export function useDesktopProfiles(host: DesktopHost): DesktopProfilesState {
-  const [state, setState] = useState<DesktopProfilesState>({ selectedId: null, profiles: [] });
+export function useDesktopProfiles(
+  host: MaybeRefOrGetter<DesktopHost>,
+): Readonly<ShallowRef<DesktopProfilesState>> {
+  const state = shallowRef<DesktopProfilesState>({ selectedId: null, profiles: [] });
 
-  useEffect(() => {
+  watchEffect((onCleanup) => {
+    const current = toValue(host);
     let stale = false;
     let sequence = 0;
     const reload = () => {
       const token = ++sequence;
-      host.profiles
+      current.profiles
         .list()
         .then((value) => {
           if (!stale && token === sequence) {
-            setState(() => value);
+            state.value = value;
           }
         })
         .catch(showError);
     };
     reload();
-    const unsubscribe = host.profiles.onChanged(reload);
-    return () => {
+    const unsubscribe = current.profiles.onChanged(reload);
+    onCleanup(() => {
       stale = true;
       unsubscribe();
-    };
-  }, [host]);
+    });
+  });
 
   return state;
 }

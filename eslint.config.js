@@ -1,18 +1,26 @@
 import js from "@eslint/js";
-import reactHooks from "eslint-plugin-react-hooks";
-import tseslint from "typescript-eslint";
+import { defineConfigWithVueTs, vueTsConfigs } from "@vue/eslint-config-typescript";
+import pluginVue from "eslint-plugin-vue";
 
-export default tseslint.config(
+export default defineConfigWithVueTs(
   { ignores: ["dist", "src/gen", "src/lib/terminalThemes.generated.ts"] },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
-  reactHooks.configs.flat.recommended,
+  pluginVue.configs["flat/recommended"],
+  vueTsConfigs.recommended,
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,vue}"],
     rules: {
       "@typescript-eslint/no-unused-vars": "off",
-      "react-hooks/refs": "off",
-      "react-hooks/set-state-in-effect": "off",
+      "vue/attributes-order": "off",
+      "vue/first-attribute-linebreak": "off",
+      "vue/html-closing-bracket-newline": "off",
+      "vue/html-indent": "off",
+      "vue/html-self-closing": "off",
+      "vue/max-attributes-per-line": "off",
+      "vue/multi-word-component-names": "off",
+      "vue/multiline-html-element-content-newline": "off",
+      "vue/require-default-prop": "off",
+      "vue/singleline-html-element-content-newline": "off",
     },
   },
   {

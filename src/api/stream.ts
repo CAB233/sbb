@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { useSyncExternalStore } from "react";
+import { shallowRef, toValue, watchEffect, type MaybeRefOrGetter, type ShallowRef } from "vue";
 
 export type StreamPhase = "connecting" | "active" | "error";
 
@@ -166,6 +166,17 @@ export class StreamStore<T> {
   }
 }
 
-export function useStream<T>(store: StreamStore<T>): StreamSnapshot<T> {
-  return useSyncExternalStore(store.subscribe, store.getSnapshot);
+export function useStream<T>(
+  store: MaybeRefOrGetter<StreamStore<T>>,
+): Readonly<ShallowRef<StreamSnapshot<T>>> {
+  const snapshot = shallowRef<StreamSnapshot<T>>(toValue(store).getSnapshot());
+  watchEffect((onCleanup) => {
+    const current = toValue(store);
+    snapshot.value = current.getSnapshot();
+    const unsubscribe = current.subscribe(() => {
+      snapshot.value = current.getSnapshot();
+    });
+    onCleanup(unsubscribe);
+  });
+  return snapshot;
 }
