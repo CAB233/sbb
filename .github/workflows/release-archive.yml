@@ -1,0 +1,233 @@
+name: Release Archive
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish GitHub Release with packaged archives"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Release tag when publishing via workflow_dispatch (e.g. v0.1.0)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-archive-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: bundled-fonts
+            script: build
+            archive: sing-box-dashboard-bundled-fonts.zip
+          - variant: system-fonts
+            script: build:system-fonts
+            archive: sing-box-dashboard-system-fonts.zip
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate assets
+        run: pnpm generate
+
+      - name: Build dashboard (${{ matrix.variant }})
+        run: pnpm run ${{ matrix.script }}
+
+      - name: Verify font assets (${{ matrix.variant }})
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+
+          if [[ "${VARIANT}" == "system-fonts" ]]; then
+            FONT_FILES="$(find dist -type f \( -iname '*.woff' -o -iname '*.woff2' -o -iname '*.ttf' -o -iname '*.otf' \))"
+            if [[ -n "${FONT_FILES}" ]]; then
+              echo "::error::Expected zero font files in system-fonts build, found:"
+              echo "${FONT_FILES}"
+              exit 1
+            fi
+            if [[ -f dist/sw.js ]] && grep -qiE '\.(woff2?|ttf|otf)' dist/sw.js; then
+              echo "::error::Service worker precache references font files in system-fonts build"
+              exit 1
+            fi
+            echo "Verified system-fonts build: 0 font files in dist/ and dist/sw.js"
+          else
+            MISANS_COUNT="$(find dist/assets -maxdepth 1 -type f -name 'MiSans-*.woff2' | wc -l)"
+            MONO_COUNT="$(find dist/assets -maxdepth 1 -type f \( -name 'ibm-plex-mono-*.woff' -o -name 'ibm-plex-mono-*.woff2' \) | wc -l)"
+            EMOJI_COUNT="$(find dist/assets -maxdepth 1 -type f -name 'noto-color-emoji-*.woff2' | wc -l)"
+            echo "Verified bundled-fonts build: MiSans=${MISANS_COUNT}, IBM Plex Mono=${MONO_COUNT}, Noto Color Emoji=${EMOJI_COUNT}"
+            if [[ "${MISANS_COUNT}" -eq 0 || "${MONO_COUNT}" -eq 0 ]]; then
+              echo "::error::Missing required bundled fonts (MiSans=${MISANS_COUNT}, IBM Plex Mono=${MONO_COUNT})"
+              exit 1
+            fi
+          fi
+
+      - name: Package sing-box archive
+        env:
+          ARCHIVE_NAME: ${{ matrix.archive }}
+        run: |
+          set -euo pipefail
+          command -v zip >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y zip)
+          command -v unzip >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y unzip)
+
+          rm -rf package-stage release-assets
+          mkdir -p package-stage/sing-box-dashboard release-assets
+          cp -a dist/. package-stage/sing-box-dashboard/
+          (cd package-stage && zip -r -9 -q "../release-assets/${ARCHIVE_NAME}" sing-box-dashboard)
+
+          if ! unzip -Z1 "release-assets/${ARCHIVE_NAME}" | grep -qx 'sing-box-dashboard/index.html'; then
+            echo "::error::Archive ${ARCHIVE_NAME} is missing sing-box-dashboard/index.html"
+            exit 1
+          fi
+          BAD_ENTRIES="$(unzip -Z1 "release-assets/${ARCHIVE_NAME}" | grep -v '^sing-box-dashboard/' || true)"
+          if [[ -n "${BAD_ENTRIES}" ]]; then
+            echo "::error::Archive ${ARCHIVE_NAME} contains entries outside single top-level sing-box-dashboard/ directory:"
+            echo "${BAD_ENTRIES}"
+            exit 1
+          fi
+          ls -lh "release-assets/${ARCHIVE_NAME}"
+
+      - name: Upload variant archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.variant }}
+          path: release-assets/${{ matrix.archive }}
+
+  package:
+    name: Package & Checksums
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download variant archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Generate SHA256 checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum sing-box-dashboard-bundled-fonts.zip sing-box-dashboard-system-fonts.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: sing-box-dashboard-archives
+          path: release-assets/*
+
+  release:
+    name: Publish GitHub Release
+    needs: package
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release && (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download combined release archives
+        uses: actions/download-artifact@v4
+        with:
+          name: sing-box-dashboard-archives
+          path: release-assets
+
+      - name: Verify checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Prepare release metadata & notes
+        id: meta
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${INPUT_RELEASE_TAG}"
+          fi
+          if [[ -z "${TAG}" ]]; then
+            echo "::error::Release tag is required when publishing manually"
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+          TAG="${TAG}" node -e '
+            const fs = require("node:fs");
+            const repo = process.env.REPO;
+            const tag = process.env.TAG;
+            const notes = [
+              "## Variants",
+              "",
+              "- **`sing-box-dashboard-bundled-fonts.zip`** — Includes bundled **MiSans** (sans-serif), **IBM Plex Mono** (monospace), and **Noto Color Emoji** webfonts for consistent typography offline.",
+              "- **`sing-box-dashboard-system-fonts.zip`** — Contains **zero bundled font files** and uses system fonts only for minimal archive size.",
+              "",
+              "Both archives wrap all static files under a single top-level `sing-box-dashboard/` directory for `sing-box` `external_ui_download_url`. Verify downloads against `SHA256SUMS.txt`.",
+              "",
+              "## `sing-box` Configuration Example",
+              "",
+              "```json",
+              "{",
+              "  \"experimental\": {",
+              "    \"clash_api\": {",
+              "      \"external_controller\": \"127.0.0.1:9090\",",
+              "      \"external_ui\": \"ui\",",
+              `      "external_ui_download_url": "https://github.com/${repo}/releases/download/${tag}/sing-box-dashboard-bundled-fonts.zip",`,
+              "      \"external_ui_download_detour\": \"proxy\"",
+              "    }",
+              "  }",
+              "}",
+              "```",
+              "",
+              "Replace `sing-box-dashboard-bundled-fonts.zip` with `sing-box-dashboard-system-fonts.zip` if you prefer the lightweight system-fonts build.",
+              "",
+            ].join("\n");
+            fs.writeFileSync("release-notes.md", notes);
+          '
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.ref_type == 'tag' && '' || github.sha }}
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
+          generate_release_notes: true
+          body_path: release-notes.md
+          files: |
+            release-assets/sing-box-dashboard-bundled-fonts.zip
+            release-assets/sing-box-dashboard-system-fonts.zip
+            release-assets/SHA256SUMS.txt
