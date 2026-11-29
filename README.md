@@ -1,33 +1,37 @@
 # sing-box dashboard
 
-Web dashboard for sing-box.
+A Vue 3 + `miuix-vue` Miuix-styled web dashboard for `sing-box`.
 
-## Public instance
+## Usage
 
-http://sing-box-dashboard.sagernet.org
+Configure `services.dashboard.download_url` using an archive from [Releases](https://github.com/CAB233/sbb/releases):
 
-For Chrome, you can use HTTPS, but not for other browsers.
+- [sing-box-dashboard-bundled-fonts.zip](https://github.com/CAB233/sbb/releases/latest/download/sing-box-dashboard-bundled-fonts.zip) — Bundled **MiSans**, **IBM Plex Mono**, and **Noto Color Emoji** webfonts.
+- [sing-box-dashboard-system-fonts.zip](https://github.com/CAB233/sbb/releases/latest/download/sing-box-dashboard-system-fonts.zip) — System fonts only (zero bundled font files).
 
-Shortcut: dash.sing-box.app
-
-## LICENSE
-
+```json
+{
+  "type": "api",
+  "dashboard": {
+    "enabled": true,
+    "download_url": "https://github.com/CAB233/sbb/releases/latest/download/sing-box-dashboard-system-fonts.zip",
+  }
+}
 ```
-Copyright (C) 2022 by nekohasekai <contact-sagernet@sekai.icu>
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+## Development
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program. If not, see <http://www.gnu.org/licenses/>.
-
-In addition, no derivative work may use the name or imply association
-with this application without prior consent.
+```bash
+nub install
+nub run generate
+nub run dev
 ```
+
+- `nub run build` — Production build (bundled fonts)
+- `nub run build:system-fonts` — Production build (system fonts only, `VITE_SYSTEM_FONTS=1`)
+- `nub run test` — Run tests
+- `nub run typecheck` / `nub run lint` / `nub run lint:css` — Typecheck and lint
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](./LICENSE).
