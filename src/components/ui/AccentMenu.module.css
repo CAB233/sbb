@@ -28,3 +28,7 @@
   font-weight: var(--weight-medium);
   color: var(--text-secondary);
 }
+
+.accent-popover {
+  max-width: calc(100vw - var(--space-16));
+}

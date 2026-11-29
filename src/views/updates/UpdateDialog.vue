@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 
 import { formatBytes } from "../../api/format";
 import type {
@@ -15,7 +15,9 @@ import { AppButton, AppDialog, AppSpinner } from "../../components/ui";
 import styles from "../UpdateViews.module.css";
 import { closeUpdateDialog } from "./updateState";
 
-const props = defineProps<{
+defineOptions({ inheritAttrs: false });
+
+const { modelValue, host, info, state } = defineProps<{
   modelValue: boolean;
   host: DesktopHost;
   info: DesktopUpdateInfo | null;
@@ -23,12 +25,17 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const elevationReason = ref<Exclude<DesktopUpdateInstallResult, "started"> | null>(null);
-const elevating = ref(false);
-const lastInfo = ref<DesktopUpdateInfo | null>(props.info);
+const elevationReason = shallowRef<Exclude<DesktopUpdateInstallResult, "started"> | null>(null);
+const elevating = shallowRef(false);
+const lastInfo = shallowRef<DesktopUpdateInfo | null>(info);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 watch(
-  () => props.info,
+  () => info,
   (next) => {
     if (next !== null) {
       lastInfo.value = next;
@@ -38,7 +45,7 @@ watch(
 );
 
 watch(
-  () => props.modelValue,
+  () => modelValue,
   (open) => {
     if (!open) {
       elevationReason.value = null;
@@ -46,12 +53,10 @@ watch(
   },
 );
 
-const displayInfo = computed(() => props.info ?? lastInfo.value);
-const busy = computed(() => props.state.downloading || props.state.installing || elevating.value);
-const progressIndeterminate = computed(
-  () => props.state.installing || props.state.downloadProgress <= 0,
-);
-const downloadProgress = computed(() => Math.round(props.state.downloadProgress * 100));
+const displayInfo = computed(() => info ?? lastInfo.value);
+const busy = computed(() => state.downloading || state.installing || elevating.value);
+const progressIndeterminate = computed(() => state.installing || state.downloadProgress <= 0);
+const downloadProgress = computed(() => Math.round(state.downloadProgress * 100));
 const signerMismatch = computed(() => elevationReason.value === "signer-mismatch");
 
 function requestClose() {
@@ -73,28 +78,40 @@ function onElevationUpdateModelValue(next: boolean) {
 }
 
 function install() {
-  void props.host.updates
+  const currentHost = host;
+  void currentHost.updates
     .downloadAndInstall()
     .then((result) => {
-      if (result !== "started") {
+      if (!unmounted && host === currentHost && result !== "started") {
         elevationReason.value = result;
       }
     })
-    .catch(showError);
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    });
 }
 
 function installWithElevation() {
+  const currentHost = host;
   elevating.value = true;
-  void props.host.updates
+  void currentHost.updates
     .installWithElevation()
     .then((launched) => {
-      if (!launched) {
+      if (!unmounted && host === currentHost && !launched) {
         elevationReason.value = null;
       }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      elevating.value = false;
+      if (!unmounted && host === currentHost) {
+        elevating.value = false;
+      }
     });
 }
 </script>

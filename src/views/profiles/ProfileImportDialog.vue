@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 
 import { navigate } from "../../app/context";
 import type { DesktopHost } from "../../app/desktop";
@@ -8,31 +8,33 @@ import { useI18n } from "../../app/i18n";
 import { AppButton, AppDialog } from "../../components/ui";
 import CreateProfileDialog, { type CreateProfileInitial } from "./CreateProfileDialog.vue";
 
+defineOptions({ inheritAttrs: false });
+
 export interface ProfileImportRequest {
   fileName: string;
   data: Uint8Array;
 }
 
-const props = withDefaults(
-  defineProps<{
-    host: DesktopHost;
-    request: ProfileImportRequest | null;
-    modelValue?: boolean;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+const { host, request } = defineProps<{
+  host: DesktopHost;
+  request: ProfileImportRequest | null;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
 const { t } = useI18n();
-const busy = ref(false);
-const decodedName = ref<string | null>(null);
-const activeRequest = shallowRef<ProfileImportRequest | null>(props.request);
+const busy = shallowRef(false);
+const decodedName = shallowRef<string | null>(null);
+const activeRequest = shallowRef<ProfileImportRequest | null>(request);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 const isConfiguration = computed(
   () => activeRequest.value !== null && activeRequest.value.fileName.toLowerCase().endsWith(".json"),
@@ -49,19 +51,13 @@ const jsonInitial = computed<CreateProfileInitial | undefined>(() => {
   };
 });
 
-const createOpen = computed(
-  () => props.modelValue && props.request !== null && isConfiguration.value,
-);
+const createOpen = computed(() => model.value && request !== null && isConfiguration.value);
 const confirmOpen = computed(
-  () =>
-    props.modelValue &&
-    props.request !== null &&
-    !isConfiguration.value &&
-    decodedName.value !== null,
+  () => model.value && request !== null && !isConfiguration.value && decodedName.value !== null,
 );
 
 function closeDialog() {
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 
@@ -72,17 +68,17 @@ function onChildUpdate(next: boolean) {
 }
 
 watch(
-  [() => props.modelValue, () => props.request, () => props.host],
-  ([open, request, host], _prev, onCleanup) => {
-    if (!open || request === null) {
+  [model, () => request, () => host] as const,
+  ([open, nextRequest, currentHost], _prev, onCleanup) => {
+    if (!open || nextRequest === null) {
       busy.value = false;
       return;
     }
-    activeRequest.value = request;
+    activeRequest.value = nextRequest;
     busy.value = false;
     decodedName.value = null;
 
-    if (request.fileName.toLowerCase().endsWith(".json")) {
+    if (nextRequest.fileName.toLowerCase().endsWith(".json")) {
       return;
     }
 
@@ -91,15 +87,15 @@ watch(
       stale = true;
     });
 
-    host.profiles
-      .decodeData(request.data)
+    currentHost.profiles
+      .decodeData(nextRequest.data)
       .then((decoded) => {
-        if (!stale) {
-          decodedName.value = decoded.name || request.fileName.replace(/\.bpf$/i, "");
+        if (!stale && !unmounted) {
+          decodedName.value = decoded.name || nextRequest.fileName.replace(/\.bpf$/i, "");
         }
       })
       .catch((error: unknown) => {
-        if (!stale) {
+        if (!stale && !unmounted) {
           showError(error);
           closeDialog();
         }
@@ -113,16 +109,25 @@ function importProfile() {
   if (current === null || busy.value) {
     return;
   }
+  const currentHost = host;
   busy.value = true;
-  props.host.profiles
+  currentHost.profiles
     .importData(current.fileName, current.data)
     .then(() => {
-      closeDialog();
-      navigate("overview");
+      if (!unmounted) {
+        closeDialog();
+        navigate("overview");
+      }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      busy.value = false;
+      if (!unmounted && host === currentHost) {
+        busy.value = false;
+      }
     });
 }
 </script>

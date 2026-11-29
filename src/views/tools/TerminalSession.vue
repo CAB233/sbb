@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type CSSProperties } from "vue";
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type CSSProperties } from "vue";
 
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
@@ -33,7 +33,7 @@ import {
   type Scheme,
 } from "../../lib/terminalTheme";
 
-const props = defineProps<{
+const { session, active } = defineProps<{
   session: SSHSessionOptions;
   active: boolean;
 }>();
@@ -56,11 +56,11 @@ const terminalRef = shallowRef<Terminal | null>(null);
 const fitRef = shallowRef<FitAddon | null>(null);
 let sendRawFn: ((text: string) => void) | null = null;
 
-const scheme = ref<Scheme>(currentScheme());
+const scheme = shallowRef<Scheme>(currentScheme());
 const activeTheme = shallowRef<ITheme>(resolveThemeSync(config.value, scheme.value));
-const connecting = ref(true);
-const banner = ref<string | null>(null);
-const modifiers = ref<Modifiers>({ ctrl: "off", alt: "off" });
+const connecting = shallowRef(true);
+const banner = shallowRef<string | null>(null);
+const modifiers = shallowRef<Modifiers>({ ctrl: "off", alt: "off" });
 const armedAt: Record<ModKey, number> = { ctrl: 0, alt: 0 };
 
 let themeObserver: MutationObserver | null = null;
@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [hostEl.value, api.value, desktop.value, props.session] as const,
+  () => [hostEl.value, api.value, desktop.value, session] as const,
   ([host, currentApi, currentDesktop, currentSession], _prev, onCleanup) => {
     if (!host) {
       return;
@@ -305,7 +305,7 @@ watch(
 );
 
 watch(
-  () => props.active,
+  () => active,
   (isActive) => {
     if (!isActive) {
       return;
@@ -388,7 +388,7 @@ function handlePaste() {
 
 const keyboardVisible = computed(() => isMobile.value && keyboardInset.value > 100);
 const barVisible = computed(
-  () => props.active && (keyboardVisible.value || (config.value.symbolBarAlwaysShow && !isMobile.value)),
+  () => active && (keyboardVisible.value || (config.value.symbolBarAlwaysShow && !isMobile.value)),
 );
 const barFloating = computed(() => barVisible.value && keyboardVisible.value);
 

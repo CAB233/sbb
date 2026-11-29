@@ -1,32 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, useTemplateRef } from "vue";
 
 import { useI18n } from "../../app/i18n";
 import AppIcon from "./AppIcon.vue";
 import AppIconButton from "./AppIconButton.vue";
 import styles from "./SearchInput.module.css";
 
-const props = defineProps<{
-  modelValue: string;
+const { placeholder, ariaLabel } = defineProps<{
   placeholder?: string;
   ariaLabel?: string;
 }>();
 
-const emit = defineEmits<{
-  "update:modelValue": [value: string];
-}>();
+const model = defineModel<string>({ required: true });
 
 const { t } = useI18n();
-const inputRef = ref<HTMLInputElement | null>(null);
+const inputRef = useTemplateRef<HTMLInputElement>("input");
 
-const resolvedPlaceholder = computed(() => props.placeholder ?? t("Search"));
-
-function onInput(event: Event) {
-  emit("update:modelValue", (event.target as HTMLInputElement).value);
-}
+const resolvedPlaceholder = computed(() => placeholder ?? t("Search"));
 
 function clear() {
-  emit("update:modelValue", "");
+  model.value = "";
   inputRef.value?.focus();
 }
 </script>
@@ -35,17 +28,16 @@ function clear() {
   <div class="search-input">
     <AppIcon name="search" :size="16" />
     <input
-      ref="inputRef"
+      ref="input"
+      v-model="model"
       class="input"
       :class="styles.searchField"
       type="search"
       :placeholder="resolvedPlaceholder"
       :aria-label="ariaLabel ?? resolvedPlaceholder"
-      :value="modelValue"
-      @input="onInput"
     />
     <AppIconButton
-      v-if="modelValue.length > 0"
+      v-if="model.length > 0"
       class="search-input-clear"
       :class="styles.clearButton"
       :title="t('Close')"

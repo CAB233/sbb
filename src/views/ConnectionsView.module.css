@@ -33,20 +33,49 @@
 }
 
 .connection-card {
-  --m-card-color: var(--card);
-}
-
-.connection-card :global(.m-card) {
+  position: relative;
+  display: block;
+  width: 100%;
   padding: var(--space-12) var(--space-14);
+  overflow: hidden;
+  text-align: start;
   cursor: pointer;
+  background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  transition: border-color var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.connection-card:hover :global(.m-card) {
+.connection-card::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: var(--m-color-on-background, var(--text));
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .connection-card:hover::after {
+    opacity: 0.04;
+  }
+}
+
+.connection-card:hover {
   border-color: var(--border-strong);
+}
+
+.connection-card:active {
+  transform: scale(0.985);
+}
+
+.connection-card:active::after {
+  opacity: 0.08;
 }
 
 .connection-row {

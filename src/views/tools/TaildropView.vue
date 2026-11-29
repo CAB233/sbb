@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, reactive, shallowRef, watch, watchEffect } from "vue";
 import { MiuixCard, MiuixProgressIndicator, MiuixSmallTitle } from "miuix-vue";
 
 import type { DaemonApi } from "../../api/daemon";
 import { formatBytes, formatRelativeTime } from "../../api/format";
-import { isTerminalCode, StreamStore, useStream } from "../../api/stream";
+import { isTerminalCode, StreamStore, type StreamSnapshot } from "../../api/stream";
 import { navigate, useApi, useNow } from "../../app/context";
 import {
   useDesktopHost,
@@ -133,16 +133,19 @@ interface TaildropInboxData {
   loaded: boolean;
 }
 
-interface FileDownloadState {
+interface FileDownloadUiState {
   busy: boolean;
   progress: { transferred: number; size: number } | null;
+}
+
+interface FileDownloadHandle {
   downloadID: number;
   abort: AbortController | null;
 }
 
 let downloadSequence = 0;
 
-const props = defineProps<{
+const { tag } = defineProps<{
   tag: string;
 }>();
 
@@ -152,29 +155,43 @@ const localHost = useLocalDesktopHost();
 const { t, language } = useI18n();
 const now = useNow(30_000);
 
-const store = computed(() => {
-  const currentApi = api.value;
-  const currentTag = props.tag;
-  return new StreamStore<TaildropInboxData>(
-    () => ({ files: [], receiving: [], loaded: false }),
-    async ({ signal, update }) => {
-      for await (const message of currentApi.client.subscribeTaildropInbox(
-        { endpointTag: currentTag },
-        { signal },
-      )) {
-        update(() => ({
-          files: message.files,
-          receiving: message.receiving,
-          loaded: true,
-        }));
-      }
-    },
-  );
+const inbox = shallowRef<StreamSnapshot<TaildropInboxData>>({
+  phase: "connecting",
+  data: { files: [], receiving: [], loaded: false },
 });
 
-const inbox = useStream(store);
-const sending = useTaildropSendSessions(api, () => props.tag);
-const endpointPath = computed(() => `tools/tailscale/${encodeURIComponent(props.tag)}`);
+let entered = false;
+
+watch(
+  () => [api.value, tag] as const,
+  ([currentApi, currentTag], _prev, onCleanup) => {
+    entered = false;
+    const store = new StreamStore<TaildropInboxData>(
+      () => ({ files: [], receiving: [], loaded: false }),
+      async ({ signal, update }) => {
+        for await (const message of currentApi.client.subscribeTaildropInbox(
+          { endpointTag: currentTag },
+          { signal },
+        )) {
+          update(() => ({
+            files: message.files,
+            receiving: message.receiving,
+            loaded: true,
+          }));
+        }
+      },
+    );
+    inbox.value = store.getSnapshot();
+    const unsubscribe = store.subscribe(() => {
+      inbox.value = store.getSnapshot();
+    });
+    onCleanup(unsubscribe);
+  },
+  { immediate: true },
+);
+
+const sending = useTaildropSendSessions(api, () => tag);
+const endpointPath = computed(() => `tools/tailscale/${encodeURIComponent(tag)}`);
 const empty = computed(
   () =>
     sending.value.length === 0 &&
@@ -182,21 +199,12 @@ const empty = computed(
     inbox.value.data.receiving.length === 0,
 );
 
-let entered = false;
-
-watch(
-  () => [api.value, props.tag] as const,
-  () => {
-    entered = false;
-  },
-);
-
 watchEffect(() => {
   if (entered || !inbox.value.data.loaded || empty.value) {
     return;
   }
   entered = true;
-  void api.value.client.markTaildropInboxRead({ endpointTag: props.tag }).catch(showError);
+  void api.value.client.markTaildropInboxRead({ endpointTag: tag }).catch(showError);
 });
 
 watchEffect(() => {
@@ -237,7 +245,8 @@ watch(
   { immediate: true },
 );
 
-const downloads = reactive<Record<string, FileDownloadState>>({});
+const downloads = reactive<Record<string, FileDownloadUiState>>({});
+const downloadHandles = new Map<string, FileDownloadHandle>();
 
 watchEffect((onCleanup) => {
   const local = localHost.value;
@@ -245,9 +254,12 @@ watchEffect((onCleanup) => {
     return;
   }
   const unsubscribe = local.taildrop.onDownloadProgress((event) => {
-    for (const state of Object.values(downloads)) {
-      if (state.downloadID === event.downloadID) {
-        state.progress = { transferred: event.transferred, size: event.size };
+    for (const [name, handle] of downloadHandles) {
+      if (handle.downloadID === event.downloadID) {
+        const ui = downloads[name];
+        if (ui) {
+          ui.progress = { transferred: event.transferred, size: event.size };
+        }
       }
     }
   });
@@ -255,38 +267,40 @@ watchEffect((onCleanup) => {
 });
 
 onBeforeUnmount(() => {
-  for (const state of Object.values(downloads)) {
-    state.abort?.abort();
+  for (const handle of downloadHandles.values()) {
+    handle.abort?.abort();
   }
+  downloadHandles.clear();
 });
 
-function ensureDownloadState(name: string): FileDownloadState {
+function ensureDownloadUi(name: string): FileDownloadUiState {
   if (!downloads[name]) {
-    downloads[name] = { busy: false, progress: null, downloadID: 0, abort: null };
+    downloads[name] = { busy: false, progress: null };
   }
   return downloads[name];
 }
 
 function downloadFile(name: string, action: DesktopTaildropDownloadAction) {
-  const state = ensureDownloadState(name);
-  if (state.busy) {
+  const ui = ensureDownloadUi(name);
+  if (ui.busy) {
     return;
   }
-  state.busy = true;
-  state.progress = null;
+  ui.busy = true;
+  ui.progress = null;
   const settle = () => {
-    state.busy = false;
-    state.progress = null;
-    state.abort = null;
+    ui.busy = false;
+    ui.progress = null;
+    downloadHandles.delete(name);
   };
   const currentLocalHost = localHost.value;
   if (currentLocalHost !== null) {
     downloadSequence += 1;
-    state.downloadID = downloadSequence;
+    const downloadID = downloadSequence;
+    downloadHandles.set(name, { downloadID, abort: null });
     void currentLocalHost.taildrop
       .download({
-        downloadID: state.downloadID,
-        endpointTag: props.tag,
+        downloadID,
+        endpointTag: tag,
         name,
         action,
       })
@@ -295,17 +309,17 @@ function downloadFile(name: string, action: DesktopTaildropDownloadAction) {
     return;
   }
   const controller = new AbortController();
-  state.abort = controller;
+  downloadHandles.set(name, { downloadID: 0, abort: controller });
   const type = action === "open" ? mediaType(name) : "application/octet-stream";
   const currentHost = host.value;
   void receiveTaildropFile(
     api.value,
-    props.tag,
+    tag,
     name,
     type,
     controller.signal,
     (transferred, size) => {
-      state.progress = { transferred, size };
+      ui.progress = { transferred, size };
     },
   )
     .then(async (content) => {
@@ -331,8 +345,8 @@ const primaryAction = computed<DesktopTaildropDownloadAction>(() =>
   localHost.value !== null || host.value === null ? "open" : "save",
 );
 
-const deleteDialogOpen = ref(false);
-const deletingFileName = ref("");
+const deleteDialogOpen = shallowRef(false);
+const deletingFileName = shallowRef("");
 
 function requestDeleteFile(name: string) {
   deletingFileName.value = name;
@@ -346,14 +360,14 @@ function confirmDeleteFile() {
     return;
   }
   void api.value.client
-    .deleteTaildropFile({ endpointTag: props.tag, name })
+    .deleteTaildropFile({ endpointTag: tag, name })
     .catch(showError);
 }
 
 function deleteAll() {
   for (const file of inbox.value.data.files) {
     void api.value.client
-      .deleteTaildropFile({ endpointTag: props.tag, name: file.name })
+      .deleteTaildropFile({ endpointTag: tag, name: file.name })
       .catch(showError);
   }
 }
@@ -361,7 +375,7 @@ function deleteAll() {
 function cancelReceiving(file: TaildropReceivingFile) {
   void api.value.client
     .cancelTaildropReceiving({
-      endpointTag: props.tag,
+      endpointTag: tag,
       senderID: file.senderID,
       name: file.name,
     })

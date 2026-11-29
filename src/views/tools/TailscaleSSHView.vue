@@ -8,7 +8,7 @@ import { EmptyState } from "../../components/ui";
 import { allPeers, buildSSHSession, type SSHSessionOptions } from "../../lib/tailscaleSSH";
 import TerminalContainer from "./TerminalContainer.vue";
 
-const props = defineProps<{
+const { tag, peerID, username, terminalType } = defineProps<{
   tag: string;
   peerID: string;
   username: string;
@@ -20,17 +20,17 @@ const { t } = useI18n();
 const tailscale = useStream(() => api.value.tailscale);
 
 const endpoint = computed(() =>
-  tailscale.value.data.endpoints.find((entry) => entry.endpointTag === props.tag),
+  tailscale.value.data.endpoints.find((entry) => entry.endpointTag === tag),
 );
 const peer = computed(() =>
-  allPeers(endpoint.value).find((entry) => entry.stableID === props.peerID),
+  allPeers(endpoint.value).find((entry) => entry.stableID === peerID),
 );
 
 const initialSession = shallowRef<SSHSessionOptions | null>(null);
 const capturedPeerID = shallowRef<string>("");
 
 watch(
-  () => [props.tag, props.peerID, props.username, props.terminalType] as const,
+  () => [tag, peerID, username, terminalType] as const,
   () => {
     initialSession.value = null;
     capturedPeerID.value = "";
@@ -41,12 +41,7 @@ watch(
   peer,
   (currentPeer) => {
     if (currentPeer && initialSession.value === null) {
-      initialSession.value = buildSSHSession(
-        props.tag,
-        currentPeer,
-        props.username,
-        props.terminalType,
-      );
+      initialSession.value = buildSSHSession(tag, currentPeer, username, terminalType);
       capturedPeerID.value = currentPeer.stableID;
     }
   },

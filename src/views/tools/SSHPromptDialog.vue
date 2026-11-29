@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { MiuixInput, MiuixSwitch } from "miuix-vue";
 
 import { useI18n } from "../../app/i18n";
@@ -13,28 +13,28 @@ import {
 } from "../../lib/tailscaleSSH";
 import styles from "../TailscaleView.module.css";
 
-const props = defineProps<{
-  modelValue: boolean;
+const open = defineModel<boolean>({ default: false });
+
+const { peer } = defineProps<{
   peer: TailscalePeer | null;
 }>();
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   cancel: [];
   connect: [username: string, terminalType: string, remember: boolean];
 }>();
 
 const { t } = useI18n();
-const username = ref(SSH_DEFAULT_USERNAME);
-const terminalType = ref(SSH_DEFAULT_TERMINAL_TYPE);
-const remember = ref(false);
+const username = shallowRef(SSH_DEFAULT_USERNAME);
+const terminalType = shallowRef(SSH_DEFAULT_TERMINAL_TYPE);
+const remember = shallowRef(false);
 
-const summary = computed(() => (props.peer ? peerDisplayName(props.peer) : ""));
+const summary = computed(() => (peer ? peerDisplayName(peer) : ""));
 
 watch(
-  () => [props.modelValue, props.peer?.stableID ?? ""] as const,
-  ([open, stableID]) => {
-    if (!open || stableID === "") {
+  () => [open.value, peer?.stableID ?? ""] as const,
+  ([isOpen, stableID]) => {
+    if (!isOpen || stableID === "") {
       return;
     }
     const initial = loadSSHPrefs()[stableID];
@@ -45,15 +45,15 @@ watch(
   { immediate: true },
 );
 
-function onUpdateOpen(open: boolean) {
-  emit("update:modelValue", open);
-  if (!open) {
+function onUpdateOpen(nextOpen: boolean) {
+  open.value = nextOpen;
+  if (!nextOpen) {
     emit("cancel");
   }
 }
 
 function cancel() {
-  emit("update:modelValue", false);
+  open.value = false;
   emit("cancel");
 }
 
@@ -73,7 +73,7 @@ function submit() {
 
 <template>
   <AppDialog
-    :model-value="modelValue"
+    :model-value="open"
     :title="t('SSH Configuration')"
     :summary="summary"
     @update:model-value="onUpdateOpen"

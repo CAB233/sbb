@@ -13,15 +13,21 @@ const { t } = useI18n();
 const host = useDesktopHost();
 const localHost = useLocalDesktopHost();
 
-const docMenu = useContextMenu();
-const sourceMenu = useContextMenu();
-const docPoint = docMenu.point;
-const sourcePoint = sourceMenu.point;
+const {
+  point: docPoint,
+  close: closeDocMenu,
+  triggerAttrs: docTriggerAttrs,
+} = useContextMenu();
+const {
+  point: sourcePoint,
+  close: closeSourceMenu,
+  triggerAttrs: sourceTriggerAttrs,
+} = useContextMenu();
 
 const sourceUrl = computed(() =>
   host.value !== null
     ? "https://github.com/SagerNet/sing-box"
-    : "https://github.com/SagerNet/sing-box-dashboard",
+    : "https://github.com/CAB233/sbb",
 );
 </script>
 
@@ -79,7 +85,7 @@ const sourceUrl = computed(() =>
             href="https://sing-box.sagernet.org"
             target="_blank"
             rel="noreferrer"
-            v-bind="host !== null ? docMenu.triggerAttrs : {}"
+            v-bind="host !== null ? docTriggerAttrs : {}"
           >
             <div class="m-basic-component__row">
               <div class="m-basic-component__start">
@@ -104,7 +110,7 @@ const sourceUrl = computed(() =>
             :href="sourceUrl"
             target="_blank"
             rel="noreferrer"
-            v-bind="host !== null ? sourceMenu.triggerAttrs : {}"
+            v-bind="host !== null ? sourceTriggerAttrs : {}"
           >
             <div class="m-basic-component__row">
               <div class="m-basic-component__start">
@@ -126,7 +132,11 @@ const sourceUrl = computed(() =>
       </div>
     </div>
 
-    <ContextMenuPopover v-if="host !== null" v-model:point="docPoint">
+    <ContextMenuPopover
+      v-if="host !== null"
+      :point="docPoint"
+      @close="closeDocMenu"
+    >
       <AppMenuLink href="https://sing-box.sagernet.org/changelog/">
         {{ t("Changelog") }}
       </AppMenuLink>
@@ -135,7 +145,11 @@ const sourceUrl = computed(() =>
       </AppMenuLink>
     </ContextMenuPopover>
 
-    <ContextMenuPopover v-if="host !== null" v-model:point="sourcePoint">
+    <ContextMenuPopover
+      v-if="host !== null"
+      :point="sourcePoint"
+      @close="closeSourceMenu"
+    >
       <AppMenuLink href="https://github.com/SagerNet/sing-box/releases">
         {{ t("Releases") }}
       </AppMenuLink>

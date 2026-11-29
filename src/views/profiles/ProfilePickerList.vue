@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { shallowRef, useTemplateRef } from "vue";
 
 import type { DesktopHost, DesktopProfile } from "../../app/desktop";
 import { useI18n } from "../../app/i18n";
@@ -8,7 +8,7 @@ import ProfileInfo from "./ProfileInfo.vue";
 import ShareMenuItems from "./ShareMenuItems.vue";
 import styles from "../ProfileViews.module.css";
 
-const props = defineProps<{
+const { host, profiles, selectedId, editing, updatingId } = defineProps<{
   host: DesktopHost;
   profiles: DesktopProfile[];
   selectedId: string | null;
@@ -27,14 +27,14 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const dragIndex = ref<number | null>(null);
-const listRef = ref<HTMLDivElement | null>(null);
+const dragIndex = shallowRef<number | null>(null);
+const listRef = useTemplateRef<HTMLDivElement>("listRef");
 
 function reorderIndices(from: number, to: number) {
-  if (to < 0 || to >= props.profiles.length || from === to) {
+  if (to < 0 || to >= profiles.length || from === to) {
     return;
   }
-  const ids = props.profiles.map((profile) => profile.id);
+  const ids = profiles.map((profile) => profile.id);
   const [moved] = ids.splice(from, 1);
   if (moved === undefined) {
     return;

@@ -7,7 +7,9 @@ import { useI18n } from "../../app/i18n";
 import { AppMenuItem } from "../../components/ui";
 import { canShareFiles, shareError, shareFile } from "../../lib/sharing";
 
-const props = defineProps<{
+defineOptions({ inheritAttrs: false });
+
+const { host, profile } = defineProps<{
   host: DesktopHost;
   profile: DesktopProfile;
 }>();
@@ -19,17 +21,17 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const fileSharingAvailable = computed(() => canShareFiles(props.host));
+const fileSharingAvailable = computed(() => canShareFiles(host));
 
 function exportProfileFile() {
-  void props.host.profiles.exportData(props.profile.id).catch(showError);
+  void host.profiles.exportData(profile.id).catch(showError);
 }
 
 function shareProfileFile() {
-  props.host.profiles
-    .encodeData(props.profile.id)
+  host.profiles
+    .encodeData(profile.id)
     .then((data) =>
-      shareFile(props.host, `${props.profile.name}.bpf`, data, "application/octet-stream"),
+      shareFile(host, `${profile.name}.bpf`, data, "application/octet-stream"),
     )
     .catch((error: unknown) => {
       const reportableError = shareError(error);
@@ -40,14 +42,14 @@ function shareProfileFile() {
 }
 
 function exportProfileContent() {
-  void props.host.profiles.exportFile(props.profile.id).catch(showError);
+  void host.profiles.exportFile(profile.id).catch(showError);
 }
 
 function shareProfileContent() {
-  props.host.profiles
-    .readContent(props.profile.id)
+  host.profiles
+    .readContent(profile.id)
     .then((content) =>
-      shareFile(props.host, `${props.profile.name}.json`, content, "application/json"),
+      shareFile(host, `${profile.name}.json`, content, "application/json"),
     )
     .catch((error: unknown) => {
       const reportableError = shareError(error);

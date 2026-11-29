@@ -3,8 +3,9 @@ import {
   computed,
   defineAsyncComponent,
   onBeforeUnmount,
-  ref,
+  onMounted,
   shallowRef,
+  useTemplateRef,
   watchEffect,
 } from "vue";
 
@@ -17,39 +18,48 @@ import type { JsonEditorHandle, JsonEditorSchema } from "../../components/jsonEd
 import { AppButton, AppDialog, AppIcon, AppIconButton } from "../../components/ui";
 import { createCheckScheduler } from "../../lib/checkScheduler";
 import styles from "../ProfileViews.module.css";
+import JsonEditorError from "./JsonEditorError.vue";
+import JsonEditorLoading from "./JsonEditorLoading.vue";
 
-const JsonEditor = defineAsyncComponent(() => import("../../components/JsonEditor.vue"));
+const JsonEditor = defineAsyncComponent({
+  loader: () => import("../../components/JsonEditor.vue"),
+  loadingComponent: JsonEditorLoading,
+  errorComponent: JsonEditorError,
+  delay: 200,
+  timeout: 30000,
+});
 
 const EDITOR_SYMBOLS = ['"', ":", ",", "{", "}", "[", "]", "true", "false"] as const;
 
-const props = withDefaults(
-  defineProps<{
-    host: DesktopHost;
-    profileId: string;
-    readOnly?: boolean;
-  }>(),
-  {
-    readOnly: false,
-  },
-);
+const {
+  host,
+  profileId,
+  readOnly = false,
+} = defineProps<{
+  host: DesktopHost;
+  profileId: string;
+  readOnly?: boolean;
+}>();
 
 const { t } = useI18n();
 
-const content = ref<string | null>(null);
-const savedContent = ref<string | null>(null);
-const editorLoadKey = ref(0);
-const checkError = ref<string | null>(null);
-const canUndo = ref(false);
-const canRedo = ref(false);
-const confirmingClose = ref(false);
-const busy = ref(false);
+const content = shallowRef<string | null>(null);
+const savedContent = shallowRef<string | null>(null);
+const editorLoadKey = shallowRef(0);
+const checkError = shallowRef<string | null>(null);
+const canUndo = shallowRef(false);
+const canRedo = shallowRef(false);
+const confirmingClose = shallowRef(false);
+const busy = shallowRef(false);
 const schema = shallowRef<JsonEditorSchema | null>(null);
 
 let contentValue: string | null = null;
 let savedContentValue: string | null = null;
 let allowUnload = false;
+let disposed = false;
+let sessionEpoch = 0;
 
-const editorRef = ref<JsonEditorHandle | null>(null);
+const editorRef = useTemplateRef<JsonEditorHandle>("editorRef");
 
 const checkScheduler = createCheckScheduler({
   delayMs: 1000,
@@ -59,12 +69,18 @@ const checkScheduler = createCheckScheduler({
     if (value === null || value.trim() === "") {
       return;
     }
-    props.host.configuration.check(value).then(
+    const epoch = sessionEpoch;
+    const checkedValue = value;
+    host.configuration.check(value).then(
       () => {
-        checkError.value = null;
+        if (!disposed && epoch === sessionEpoch && contentValue === checkedValue) {
+          checkError.value = null;
+        }
       },
       (error: unknown) => {
-        checkError.value = describeError(error).message;
+        if (!disposed && epoch === sessionEpoch && contentValue === checkedValue) {
+          checkError.value = describeError(error).message;
+        }
       },
     );
   },
@@ -72,13 +88,14 @@ const checkScheduler = createCheckScheduler({
 
 function closeWindow() {
   allowUnload = true;
-  props.host.profileEditor.setDirty(false);
-  props.host.profileEditor.closeWindow();
+  host.profileEditor.setDirty(false);
+  host.profileEditor.closeWindow();
 }
 
 watchEffect((onCleanup) => {
-  const host = props.host;
-  const profileId = props.profileId;
+  const currentHost = host;
+  const currentProfileId = profileId;
+  const epoch = ++sessionEpoch;
   let stale = false;
 
   contentValue = null;
@@ -89,13 +106,14 @@ watchEffect((onCleanup) => {
   canUndo.value = false;
   canRedo.value = false;
   confirmingClose.value = false;
+  busy.value = false;
   allowUnload = false;
   checkScheduler.cancel();
 
-  host.profiles
-    .readContent(profileId)
+  currentHost.profiles
+    .readContent(currentProfileId)
     .then((value) => {
-      if (stale) {
+      if (stale || disposed || epoch !== sessionEpoch) {
         return;
       }
       contentValue = value;
@@ -105,7 +123,7 @@ watchEffect((onCleanup) => {
       editorLoadKey.value += 1;
     })
     .catch((error: unknown) => {
-      if (stale) {
+      if (stale || disposed || epoch !== sessionEpoch) {
         return;
       }
       showError(error);
@@ -114,17 +132,18 @@ watchEffect((onCleanup) => {
 
   onCleanup(() => {
     stale = true;
+    sessionEpoch += 1;
     checkScheduler.cancel();
   });
 });
 
 watchEffect((onCleanup) => {
-  const host = props.host;
+  const currentHost = host;
   let cancelled = false;
-  host.configuration
+  currentHost.configuration
     .generateSchema()
     .then((rawSchema) => {
-      if (!cancelled) {
+      if (!cancelled && !disposed) {
         schema.value = JSON.parse(rawSchema) as JsonEditorSchema;
       }
     })
@@ -135,12 +154,12 @@ watchEffect((onCleanup) => {
 });
 
 const changed = computed(
-  () => !props.readOnly && content.value !== null && content.value !== savedContent.value,
+  () => !readOnly && content.value !== null && content.value !== savedContent.value,
 );
 
 watchEffect((onCleanup) => {
   const dirty = changed.value;
-  props.host.profileEditor.setDirty(dirty);
+  host.profileEditor.setDirty(dirty);
   if (!dirty) {
     return;
   }
@@ -158,9 +177,8 @@ watchEffect((onCleanup) => {
 });
 
 watchEffect((onCleanup) => {
-  const host = props.host;
-  const readOnly = props.readOnly;
-  const unsubscribe = host.profileEditor.onCloseRequested(() => {
+  const currentHost = host;
+  const unsubscribe = currentHost.profileEditor.onCloseRequested(() => {
     if (!readOnly && contentValue !== null && contentValue !== savedContentValue) {
       confirmingClose.value = true;
     } else {
@@ -170,7 +188,7 @@ watchEffect((onCleanup) => {
   onCleanup(unsubscribe);
 });
 
-const title = computed(() => (props.readOnly ? t("View Content") : t("Edit Content")));
+const title = computed(() => (readOnly ? t("View Content") : t("Edit Content")));
 
 watchEffect(() => {
   document.title = title.value;
@@ -178,7 +196,7 @@ watchEffect(() => {
 
 function edit(value: string, undoAvailable: boolean, redoAvailable: boolean) {
   contentValue = value;
-  props.host.profileEditor.setDirty(!props.readOnly && value !== savedContentValue);
+  host.profileEditor.setDirty(!readOnly && value !== savedContentValue);
   content.value = value;
   canUndo.value = undoAvailable;
   canRedo.value = redoAvailable;
@@ -197,46 +215,64 @@ function format() {
   if (current === null || busy.value) {
     return;
   }
+  const epoch = sessionEpoch;
   busy.value = true;
-  props.host.configuration
+  host.configuration
     .format(current)
     .then((formatted) => {
+      if (disposed || epoch !== sessionEpoch) {
+        return;
+      }
       if (formatted !== contentValue) {
         editorRef.value?.replaceAll(formatted);
       }
       checkError.value = null;
     })
     .catch((error: unknown) => {
-      checkError.value = describeError(error).message;
+      if (!disposed && epoch === sessionEpoch) {
+        checkError.value = describeError(error).message;
+      }
     })
     .finally(() => {
-      busy.value = false;
+      if (!disposed && epoch === sessionEpoch) {
+        busy.value = false;
+      }
     });
 }
 
 async function save(): Promise<boolean> {
   const nextSavedContent = contentValue;
-  if (nextSavedContent === null || props.readOnly) {
+  if (nextSavedContent === null || readOnly) {
     return false;
   }
+  const epoch = sessionEpoch;
+  const currentHost = host;
+  const currentProfileId = profileId;
   busy.value = true;
   try {
-    await props.host.profiles.writeContent(props.profileId, nextSavedContent);
+    await currentHost.profiles.writeContent(currentProfileId, nextSavedContent);
+    if (disposed || epoch !== sessionEpoch) {
+      return false;
+    }
     savedContentValue = nextSavedContent;
     const savedAllChanges = contentValue === nextSavedContent;
-    props.host.profileEditor.setDirty(!savedAllChanges);
+    currentHost.profileEditor.setDirty(!savedAllChanges);
     savedContent.value = nextSavedContent;
     return savedAllChanges;
   } catch (error) {
-    showError(error);
+    if (!disposed && epoch === sessionEpoch) {
+      showError(error);
+    }
     return false;
   } finally {
-    busy.value = false;
+    if (!disposed && epoch === sessionEpoch) {
+      busy.value = false;
+    }
   }
 }
 
 function onEditorSave() {
-  if (!props.readOnly && !busy.value) {
+  if (!readOnly && !busy.value) {
     void save();
   }
 }
@@ -252,37 +288,39 @@ function copyContent() {
 }
 
 function saveAndClose() {
+  const epoch = sessionEpoch;
   void save().then((saved) => {
-    if (saved) {
+    if (saved && !disposed && epoch === sessionEpoch) {
       closeWindow();
     }
   });
 }
 
-watchEffect((onCleanup) => {
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (
-      event.defaultPrevented ||
-      props.readOnly ||
-      !(event.metaKey || event.ctrlKey) ||
-      event.altKey ||
-      event.shiftKey ||
-      event.key.toLowerCase() !== "s"
-    ) {
-      return;
-    }
-    event.preventDefault();
-    if (!busy.value && changed.value) {
-      void save();
-    }
-  };
+const onKeyDown = (event: KeyboardEvent) => {
+  if (
+    event.defaultPrevented ||
+    readOnly ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.altKey ||
+    event.shiftKey ||
+    event.key.toLowerCase() !== "s"
+  ) {
+    return;
+  }
+  event.preventDefault();
+  if (!busy.value && changed.value) {
+    void save();
+  }
+};
+
+onMounted(() => {
   window.addEventListener("keydown", onKeyDown);
-  onCleanup(() => {
-    window.removeEventListener("keydown", onKeyDown);
-  });
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
+  sessionEpoch += 1;
+  window.removeEventListener("keydown", onKeyDown);
   checkScheduler.cancel();
 });
 </script>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
-import { MiuixCard } from "miuix-vue";
+import { computed, reactive, shallowRef, watch } from "vue";
 
 import { proxyDisplayType, urlTestDelayTone } from "../api/format";
 import { useStream } from "../api/stream";
@@ -20,13 +19,38 @@ import {
   ContextMenuPopover,
   useContextMenu,
 } from "../components/ui";
-import type { Group, GroupItem } from "../gen/daemon/started_service_pb";
 import styles from "./GroupsView.module.css";
+
+interface GroupItemView {
+  tag: string;
+  displayType: string;
+  selected: boolean;
+  heldDown: boolean;
+  delayText: string;
+  delayTone: string | undefined;
+  titleText: string;
+}
+
+interface GroupCardView {
+  tag: string;
+  displayType: string;
+  selectable: boolean;
+  expanded: boolean;
+  testing: boolean;
+  selectedTag: string;
+  itemCount: number;
+  fingerprint: string;
+  items: GroupItemView[];
+}
 
 const api = useApi();
 const host = useDesktopHost();
 const { t } = useI18n();
 const groups = useStream(() => api.value.groups);
+
+const urlTestLabel = computed(() => t("URL test"));
+const collapseLabel = computed(() => t("Collapse"));
+const expandLabel = computed(() => t("Expand"));
 
 const testingMap = reactive<Record<string, boolean>>({});
 const pendingExpand = reactive<Record<string, boolean | undefined>>({});
@@ -46,16 +70,65 @@ watch(
   },
 );
 
-function isExpanded(group: Group): boolean {
-  return pendingExpand[group.tag] ?? group.isExpand;
-}
+const {
+  point: contextMenuPoint,
+  open: contextMenuOpen,
+  close: closeContextMenu,
+  triggerAttrs: contextTrigger,
+} = useContextMenu();
+const contextItemTag = shallowRef<string | null>(null);
 
-function selectedTag(group: Group): string {
-  return pendingSelected[group.tag] ?? group.selected;
-}
+const groupViews = computed<GroupCardView[]>(() => {
+  const menuOpen = contextMenuOpen.value;
+  const activeContextTag = contextItemTag.value;
+  return groups.value.data.groups.map((group) => {
+    const expanded = pendingExpand[group.tag] ?? group.isExpand;
+    const selectedTag = pendingSelected[group.tag] ?? group.selected;
+    const displayType = proxyDisplayType(group.type);
+    const testing = Boolean(testingMap[group.tag]);
+    const fingerprintParts = [
+      displayType,
+      group.selectable ? "1" : "0",
+      expanded ? "1" : "0",
+      testing ? "1" : "0",
+      selectedTag,
+    ];
+    const items = group.items.map((item) => {
+      const hasDelay = item.urlTestDelay > 0;
+      const delayTone = hasDelay ? styles[urlTestDelayTone(item.urlTestDelay)] : undefined;
+      const delayText = hasDelay ? `${item.urlTestDelay}ms` : "";
+      const itemDisplayType = proxyDisplayType(item.type);
+      const selected = item.tag === selectedTag;
+      const heldDown = menuOpen && activeContextTag === item.tag;
+      fingerprintParts.push(
+        `${item.tag}\0${itemDisplayType}\0${selected ? "1" : "0"}\0${heldDown ? "1" : "0"}\0${delayText}`,
+      );
+      return {
+        tag: item.tag,
+        displayType: itemDisplayType,
+        selected,
+        heldDown,
+        delayText,
+        delayTone,
+        titleText: hasDelay ? `${item.tag} (${delayText})` : item.tag,
+      };
+    });
+    return {
+      tag: group.tag,
+      displayType,
+      selectable: group.selectable,
+      expanded,
+      testing,
+      selectedTag,
+      itemCount: group.items.length,
+      fingerprint: fingerprintParts.join("\n"),
+      items,
+    };
+  });
+});
 
-function toggleExpand(group: Group) {
-  const next = !isExpanded(group);
+function toggleExpand(group: GroupCardView) {
+  const next = !group.expanded;
   pendingExpand[group.tag] = next;
   api.value.setGroupExpand(group.tag, next).catch(() => {
     delete pendingExpand[group.tag];
@@ -72,8 +145,8 @@ function runURLTest(tag: string) {
     });
 }
 
-function selectItem(group: Group, item: GroupItem) {
-  if (!group.selectable || item.tag === selectedTag(group)) {
+function selectItem(group: GroupCardView, item: GroupItemView) {
+  if (!group.selectable || item.tag === group.selectedTag) {
     return;
   }
   pendingSelected[group.tag] = item.tag;
@@ -83,17 +156,14 @@ function selectItem(group: Group, item: GroupItem) {
   });
 }
 
-const contextMenu = useContextMenu();
-const contextItemTag = ref<string | null>(null);
-
 function onItemContextMenu(tag: string, event: MouseEvent) {
   contextItemTag.value = tag;
-  contextMenu.triggerAttrs.onContextmenu(event);
+  contextTrigger.onContextmenu(event);
 }
 
 function onItemPointerDown(tag: string, event: PointerEvent) {
   contextItemTag.value = tag;
-  contextMenu.triggerAttrs.onPointerdown(event);
+  contextTrigger.onPointerdown(event);
 }
 
 function onContextUrlTest() {
@@ -101,14 +171,6 @@ function onContextUrlTest() {
   if (tag !== null) {
     void api.value.urlTest(tag).catch(showError);
   }
-}
-
-function delayToneClass(delay: number): string | undefined {
-  if (delay <= 0) {
-    return undefined;
-  }
-  const tone = urlTestDelayTone(delay);
-  return styles[tone];
 }
 </script>
 
@@ -119,79 +181,76 @@ function delayToneClass(delay: number): string | undefined {
     <StreamStates
       :snapshot="groups"
       :loaded="groups.data.loaded"
-      :empty="groups.data.groups.length === 0"
+      :empty="groupViews.length === 0"
       empty-icon="folder"
       :empty-message="t('Empty groups')"
     />
 
     <div
-      v-for="group in groups.data.groups"
+      v-for="group in groupViews"
       :key="group.tag"
+      v-memo="[group.fingerprint, host !== null, urlTestLabel, collapseLabel, expandLabel]"
       :class="[
         styles.groupCard,
-        isExpanded(group) && styles.expanded,
+        group.expanded && styles.expanded,
         host !== null && styles.desktopSticky,
       ]"
     >
       <AppCard overflow-visible>
         <template #title>
           {{ group.tag }}
-          <span :class="styles.groupType">{{ proxyDisplayType(group.type) }}</span>
+          <span :class="styles.groupType">{{ group.displayType }}</span>
         </template>
 
         <template #actions>
-          <Badge>{{ group.items.length }}</Badge>
+          <Badge>{{ group.itemCount }}</Badge>
           <AppIconButton
-            :title="t('URL test')"
-            :disabled="testingMap[group.tag]"
+            :title="urlTestLabel"
+            :disabled="group.testing"
             @click="runURLTest(group.tag)"
           >
-            <AppSpinner v-if="testingMap[group.tag]" :size="16" />
+            <AppSpinner v-if="group.testing" :size="16" />
             <AppIcon v-else name="speed" />
           </AppIconButton>
           <AppIconButton
-            :title="isExpanded(group) ? t('Collapse') : t('Expand')"
+            :title="group.expanded ? collapseLabel : expandLabel"
             @click="toggleExpand(group)"
           >
-            <AppIcon :name="isExpanded(group) ? 'expand_less' : 'expand_more'" />
+            <AppIcon :name="group.expanded ? 'expand_less' : 'expand_more'" />
           </AppIconButton>
         </template>
 
-        <div v-if="isExpanded(group)" :class="styles.groupItems">
-          <MiuixCard
+        <div v-if="group.expanded" :class="styles.groupItems">
+          <button
             v-for="item in group.items"
             :key="item.tag"
-            :press-feedback="group.selectable ? 'sink' : 'none'"
-            :show-indication="group.selectable"
-            :hold-down="contextMenu.open.value && contextItemTag === item.tag"
+            type="button"
             :class="[
               styles.groupTile,
-              item.tag === selectedTag(group) && styles.selected,
+              group.selectable && styles.selectable,
+              item.selected && styles.selected,
+              item.heldDown && styles.heldDown,
             ]"
-            role="button"
-            tabindex="0"
-            :aria-pressed="item.tag === selectedTag(group)"
+            :aria-pressed="item.selected"
             @click="selectItem(group, item)"
-            @keydown.enter.prevent="selectItem(group, item)"
-            @keydown.space.prevent="selectItem(group, item)"
             @contextmenu="onItemContextMenu(item.tag, $event)"
             @pointerdown="onItemPointerDown(item.tag, $event)"
-            @pointermove="contextMenu.triggerAttrs.onPointermove"
-            @pointerup="contextMenu.triggerAttrs.onPointerup"
-            @pointercancel="contextMenu.triggerAttrs.onPointercancel"
-            @click.capture="contextMenu.triggerAttrs.onClickCapture"
+            @pointermove="contextTrigger.onPointermove"
+            @pointerup="contextTrigger.onPointerup"
+            @pointercancel="contextTrigger.onPointercancel"
+            @click.capture="contextTrigger.onClickCapture"
           >
             <span :class="styles.itemTag">{{ item.tag }}</span>
             <span :class="styles.itemMeta">
-              <span>{{ proxyDisplayType(item.type) }}</span>
-              <span v-if="item.urlTestDelay > 0" :class="styles.delayWrap">
-                <span :class="[styles.delayDot, delayToneClass(item.urlTestDelay)]" />
-                <span :class="[styles.delayText, delayToneClass(item.urlTestDelay)]">
-                  {{ item.urlTestDelay }}ms
+              <span>{{ item.displayType }}</span>
+              <span v-if="item.delayText !== ''" :class="styles.delayWrap">
+                <span :class="[styles.delayDot, item.delayTone]" />
+                <span :class="[styles.delayText, item.delayTone]">
+                  {{ item.delayText }}
                 </span>
               </span>
             </span>
-          </MiuixCard>
+          </button>
         </div>
 
         <div v-else :class="styles.groupDots">
@@ -200,18 +259,18 @@ function delayToneClass(delay: number): string | undefined {
             :key="item.tag"
             :class="[
               styles.groupDot,
-              delayToneClass(item.urlTestDelay),
-              item.tag === selectedTag(group) && styles.selected,
+              item.delayTone,
+              item.selected && styles.selected,
             ]"
-            :title="`${item.tag}${item.urlTestDelay > 0 ? ` (${item.urlTestDelay}ms)` : ''}`"
+            :title="item.titleText"
           />
         </div>
       </AppCard>
     </div>
 
     <ContextMenuPopover
-      :point="contextMenu.point.value"
-      @update:point="contextMenu.point.value = $event"
+      :point="contextMenuPoint"
+      @close="closeContextMenu"
     >
       <AppMenuItem icon="speed" @select="onContextUrlTest">
         {{ t("URL test") }}

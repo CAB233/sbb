@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watchEffect } from "vue";
+import { computed, shallowRef, watchEffect } from "vue";
 
 import { navigate } from "../../app/context";
 import type { DesktopHost } from "../../app/desktop";
@@ -7,22 +7,24 @@ import { useI18n } from "../../app/i18n";
 import { AppButton, AppDialog } from "../../components/ui";
 import CreateProfileDialog, { type CreateProfileInitial } from "./CreateProfileDialog.vue";
 
+defineOptions({ inheritAttrs: false });
+
 interface RemoteProfileRequest {
   name: string;
   url: string;
 }
 
-const props = defineProps<{
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
 const { t } = useI18n();
 const request = shallowRef<RemoteProfileRequest | null>(null);
-const open = ref(false);
-const confirmed = ref(false);
+const open = shallowRef(false);
+const confirmed = shallowRef(false);
 
 watchEffect((onCleanup) => {
-  const unsubscribe = props.host.onImportRemoteProfile((value) => {
+  const unsubscribe = host.onImportRemoteProfile((value) => {
     request.value = value;
     confirmed.value = false;
     open.value = true;

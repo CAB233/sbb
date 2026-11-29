@@ -1,4 +1,4 @@
-import { ref, toValue, type MaybeRefOrGetter, type Ref } from "vue";
+import { toValue, type MaybeRefOrGetter } from "vue";
 
 import { navigate, useApi } from "../app/context";
 import { useLocalDesktopHost } from "../app/desktop";
@@ -15,16 +15,17 @@ export function taildropPath(tag: string): string {
 }
 
 export interface UseTaildropSendReturn {
-  inputRef: Ref<HTMLInputElement | null>;
   send: (peer: TailscalePeer, files: File[]) => void;
   pick: (peer: TailscalePeer) => void;
   onInputChange: (event: Event) => void;
 }
 
-export function useTaildropSend(tag: MaybeRefOrGetter<string>): UseTaildropSendReturn {
+export function useTaildropSend(
+  tag: MaybeRefOrGetter<string>,
+  fileInput: MaybeRefOrGetter<HTMLInputElement | null>,
+): UseTaildropSendReturn {
   const api = useApi();
   const host = useLocalDesktopHost();
-  const inputRef = ref<HTMLInputElement | null>(null);
   let targetPeer: TailscalePeer | null = null;
 
   const send = (peer: TailscalePeer, files: File[]) => {
@@ -56,7 +57,7 @@ export function useTaildropSend(tag: MaybeRefOrGetter<string>): UseTaildropSendR
   };
 
   const pick = (peer: TailscalePeer) => {
-    const input = inputRef.value;
+    const input = toValue(fileInput);
     if (!input) {
       return;
     }
@@ -74,5 +75,5 @@ export function useTaildropSend(tag: MaybeRefOrGetter<string>): UseTaildropSendR
     }
   };
 
-  return { inputRef, send, pick, onInputChange };
+  return { send, pick, onInputChange };
 }

@@ -9,10 +9,6 @@
   border-top: 1px solid var(--m-color-divider-line, var(--border));
 }
 
-.overflow-visible :global(.m-card) {
-  overflow: visible;
-}
-
 .link-row {
   color: var(--m-color-on-background, var(--text));
   text-decoration: none;

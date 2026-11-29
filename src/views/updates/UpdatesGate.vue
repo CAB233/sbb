@@ -6,15 +6,17 @@ import UpdateCheckPromptDialog from "./UpdateCheckPromptDialog.vue";
 import UpdateDialog from "./UpdateDialog.vue";
 import { openUpdateDialog, useUpdateDialogVisible, useUpdatesState } from "./updateState";
 
-const props = defineProps<{
+defineOptions({ inheritAttrs: false });
+
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
-const state = useUpdatesState(() => props.host);
+const state = useUpdatesState(() => host);
 const dialogVisible = useUpdateDialogVisible();
 
 watch(
-  () => props.host,
+  () => host,
   (currentHost, _prev, onCleanup) => {
     const unsubscribe = currentHost.updates.onPresentRequested(openUpdateDialog);
     onCleanup(unsubscribe);
@@ -23,7 +25,7 @@ watch(
 );
 
 watch(
-  [dialogVisible, () => state.value?.info?.versionName, () => props.host] as const,
+  [dialogVisible, () => state.value?.info?.versionName, () => host] as const,
   ([visible, version, currentHost]) => {
     if (visible && version !== undefined) {
       void currentHost.updates.markShown().catch(() => {});

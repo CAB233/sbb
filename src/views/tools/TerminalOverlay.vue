@@ -3,7 +3,7 @@ import type { SSHSessionOptions } from "../../lib/tailscaleSSH";
 import styles from "../TerminalView.module.css";
 import TerminalContainer from "./TerminalContainer.vue";
 
-defineProps<{
+const { tag, initialSession } = defineProps<{
   tag: string;
   initialSession: SSHSessionOptions;
 }>();

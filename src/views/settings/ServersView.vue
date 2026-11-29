@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, shallowRef } from "vue";
 import { MiuixArrowPreference, MiuixCard, MiuixSmallTitle } from "miuix-vue";
 
 import {
@@ -16,7 +16,7 @@ import styles from "../SettingsView.module.css";
 import ServerDialog from "./ServerDialog.vue";
 import SettingsPageHeader from "./SettingsPageHeader.vue";
 
-const props = defineProps<{
+const { serversState } = defineProps<{
   serversState: ServersState;
 }>();
 
@@ -26,20 +26,20 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const host = useDesktopHost();
-const editing = ref<Server | "new" | null>(null);
+const editing = shallowRef<Server | "new" | null>(null);
 
 const editingServer = computed(() => (editing.value === "new" ? null : editing.value));
 const canDelete = computed(
-  () => editing.value !== "new" && props.serversState.servers.length > 0,
+  () => editing.value !== "new" && serversState.servers.length > 0,
 );
 
 function saveServer(server: Server) {
-  emit("serversChange", upsertServer(props.serversState, server));
+  emit("serversChange", upsertServer(serversState, server));
   editing.value = null;
 }
 
 function deleteServer(id: string) {
-  emit("serversChange", removeServer(props.serversState, id));
+  emit("serversChange", removeServer(serversState, id));
   editing.value = null;
 }
 

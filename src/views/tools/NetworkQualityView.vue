@@ -1,27 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { MiuixInput, MiuixSwitch } from "miuix-vue";
 
-import type { OutboundsData } from "../../api/daemon";
-import { formatBitrate, proxyDisplayType } from "../../api/format";
-import { useStream, type StreamSnapshot } from "../../api/stream";
-import { useApi, useIsMobile } from "../../app/context";
+import { formatBitrate } from "../../api/format";
+import { useStream } from "../../api/stream";
+import { useApi } from "../../app/context";
 import { useLocalDesktopHost } from "../../app/desktop";
 import { useStreamingAction } from "../../app/hooks";
 import { useI18n } from "../../app/i18n";
 import ToolsPageHeader from "../../components/ToolsPageHeader.vue";
 import {
-  AppBottomSheet,
   AppButton,
   AppCard,
-  AppDialog,
   AppField,
   AppIcon,
   AppSelect,
   AppSpinner,
   Badge,
   DataLine,
-  SearchInput,
   type BadgeTone,
   type SelectOption,
 } from "../../components/ui";
@@ -30,24 +26,24 @@ import {
   type NetworkQualityTestProgress,
 } from "../../gen/daemon/started_service_pb";
 import styles from "../TailscaleView.module.css";
+import OutboundPicker from "./OutboundPicker.vue";
 
 const NETWORK_QUALITY_DEFAULT_URL = "https://mensura.cdn-apple.com/api/v1/gm/config";
 
 const api = useApi();
 const { t } = useI18n();
 const host = useLocalDesktopHost();
-const isMobile = useIsMobile();
 const serviceStatus = useStream(() => api.value.serviceStatus);
 const started = computed(
   () => serviceStatus.value.data.status?.status === ServiceStatus_Type.STARTED,
 );
 const standalone = computed(() => host.value !== null && !started.value);
 
-const configURL = ref(NETWORK_QUALITY_DEFAULT_URL);
-const outboundTag = ref("");
-const serial = ref(false);
-const http3 = ref(false);
-const maxRuntime = ref(20);
+const configURL = shallowRef(NETWORK_QUALITY_DEFAULT_URL);
+const outboundTag = shallowRef("");
+const serial = shallowRef(false);
+const http3 = shallowRef(false);
+const maxRuntime = shallowRef(20);
 const progress = shallowRef<NetworkQualityTestProgress | null>(null);
 const { running, error, reportError, start: startAction, stop } = useStreamingAction();
 
@@ -60,47 +56,6 @@ watch(
   },
   { immediate: true },
 );
-
-const outbounds = shallowRef<StreamSnapshot<OutboundsData>>({
-  phase: "connecting",
-  data: { outbounds: [], loaded: false },
-});
-
-watchEffect((onCleanup) => {
-  if (standalone.value) {
-    outbounds.value = { phase: "connecting", data: { outbounds: [], loaded: false } };
-    return;
-  }
-  const store = api.value.outbounds;
-  outbounds.value = store.getSnapshot();
-  const unsubscribe = store.subscribe(() => {
-    outbounds.value = store.getSnapshot();
-  });
-  onCleanup(unsubscribe);
-});
-
-const pickerOpen = ref(false);
-const pickerSearch = ref("");
-
-const filteredOutbounds = computed(() => {
-  const query = pickerSearch.value.trim().toLowerCase();
-  return outbounds.value.data.outbounds.filter(
-    (outbound) =>
-      query === "" ||
-      outbound.tag.toLowerCase().includes(query) ||
-      proxyDisplayType(outbound.type).toLowerCase().includes(query),
-  );
-});
-
-function openPicker() {
-  pickerSearch.value = "";
-  pickerOpen.value = true;
-}
-
-function selectOutbound(value: string) {
-  pickerOpen.value = false;
-  outboundTag.value = value;
-}
 
 const maxRuntimeOptions = computed<SelectOption<number>[]>(() =>
   [20, 30, 60].map((count) => ({
@@ -176,20 +131,7 @@ function accuracyLabel(accuracy: number): string {
         <AppField :label="t('Configuration URL')">
           <MiuixInput v-model="configURL" :disabled="running" />
         </AppField>
-        <AppField v-if="!standalone" :label="t('Outbound')">
-          <button
-            type="button"
-            class="select"
-            aria-haspopup="dialog"
-            :aria-expanded="pickerOpen"
-            :disabled="running"
-            @click="openPicker"
-          >
-            <span class="select-value">
-              {{ outboundTag === "" ? t("Default") : outboundTag }}
-            </span>
-          </button>
-        </AppField>
+        <OutboundPicker v-if="!standalone" v-model="outboundTag" :disabled="running" />
         <AppField :label="t('Max runtime')">
           <AppSelect v-model="maxRuntime" :options="maxRuntimeOptions" :disabled="running" />
         </AppField>
@@ -289,65 +231,5 @@ function accuracyLabel(accuracy: number): string {
         </div>
       </AppCard>
     </div>
-
-    <AppBottomSheet v-if="isMobile" v-model="pickerOpen" :title="t('Outbound')">
-      <div :class="styles.pickerSearch">
-        <SearchInput v-model="pickerSearch" />
-      </div>
-      <div :class="styles.pickerList">
-        <button type="button" class="peer-row" @click="selectOutbound('')">
-          <span class="peer-name">{{ t("Default") }}</span>
-          <span v-if="outboundTag === ''" class="badges">
-            <AppIcon name="check" :size="14" />
-          </span>
-        </button>
-        <button
-          v-for="outbound in filteredOutbounds"
-          :key="outbound.tag"
-          type="button"
-          class="peer-row"
-          @click="selectOutbound(outbound.tag)"
-        >
-          <span class="peer-name">{{ outbound.tag }}</span>
-          <span class="peer-address">
-            {{ proxyDisplayType(outbound.type)
-            }}{{ outbound.urlTestDelay > 0 ? ` · ${outbound.urlTestDelay}ms` : "" }}
-          </span>
-          <span v-if="outboundTag === outbound.tag" class="badges">
-            <AppIcon name="check" :size="14" />
-          </span>
-        </button>
-      </div>
-    </AppBottomSheet>
-
-    <AppDialog v-else v-model="pickerOpen" :title="t('Outbound')">
-      <div :class="styles.pickerSearch">
-        <SearchInput v-model="pickerSearch" />
-      </div>
-      <div :class="styles.pickerList">
-        <button type="button" class="peer-row" @click="selectOutbound('')">
-          <span class="peer-name">{{ t("Default") }}</span>
-          <span v-if="outboundTag === ''" class="badges">
-            <AppIcon name="check" :size="14" />
-          </span>
-        </button>
-        <button
-          v-for="outbound in filteredOutbounds"
-          :key="outbound.tag"
-          type="button"
-          class="peer-row"
-          @click="selectOutbound(outbound.tag)"
-        >
-          <span class="peer-name">{{ outbound.tag }}</span>
-          <span class="peer-address">
-            {{ proxyDisplayType(outbound.type)
-            }}{{ outbound.urlTestDelay > 0 ? ` · ${outbound.urlTestDelay}ms` : "" }}
-          </span>
-          <span v-if="outboundTag === outbound.tag" class="badges">
-            <AppIcon name="check" :size="14" />
-          </span>
-        </button>
-      </div>
-    </AppDialog>
   </div>
 </template>

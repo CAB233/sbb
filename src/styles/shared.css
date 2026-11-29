@@ -731,6 +731,25 @@ a.nav-line {
   transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 
+input.input,
+.select:not(.inline),
+.m-input:not(:has(> .m-input__content)),
+.m-input:has(> .m-input__content > input.m-input__field):not(:has(.m-input__label)) {
+  height: 44px;
+}
+
+.m-input:has(> .m-input__content):not(:has(.m-input__label)) {
+  min-height: 44px;
+  border-radius: var(--radius-card);
+}
+
+.m-input:not(:has(.m-input__label)) > .m-input__content > input.m-input__field {
+  height: 44px;
+  padding-block: var(--space-10) !important;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
 .select {
   padding-inline-end: var(--space-32);
   -webkit-appearance: none;
@@ -1404,7 +1423,8 @@ button.settings-row:focus-visible {
   }
 
   .input,
-  .select {
+  .select,
+  .m-input:not(:has(.m-input__label)) > .m-input__content > input.m-input__field {
     font-size: var(--text-lg);
   }
 }

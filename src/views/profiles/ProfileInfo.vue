@@ -6,7 +6,7 @@ import { useI18n } from "../../app/i18n";
 import { AppIcon } from "../../components/ui";
 import styles from "../ProfileViews.module.css";
 
-defineProps<{
+const { profile } = defineProps<{
   profile: DesktopProfile;
 }>();
 

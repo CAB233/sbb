@@ -1,71 +1,62 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from "vue";
+import { watch } from "vue";
 import { MiuixBottomSheet } from "miuix-vue";
 
 import { acquireScrim, pushEscapeHandler } from "./overlay";
 
-const props = withDefaults(
-  defineProps<{
-    modelValue: boolean;
-    title?: string;
-    allowDismiss?: boolean;
-    closeOnClickModal?: boolean;
-  }>(),
-  {
-    title: "",
-    allowDismiss: true,
-    closeOnClickModal: true,
-  },
-);
+const {
+  title = "",
+  allowDismiss = true,
+  closeOnClickModal = true,
+} = defineProps<{
+  title?: string;
+  allowDismiss?: boolean;
+  closeOnClickModal?: boolean;
+}>();
+
+const open = defineModel<boolean>({ default: false });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
-let releaseScrim: (() => void) | null = null;
-let removeEscape: (() => void) | null = null;
-
-function cleanup() {
-  releaseScrim?.();
-  releaseScrim = null;
-  removeEscape?.();
-  removeEscape = null;
-}
+defineSlots<{
+  "start-action"?: () => unknown;
+  "end-action"?: () => unknown;
+  default?: (props: { close: () => void }) => unknown;
+}>();
 
 function requestClose() {
-  if (!props.modelValue || !props.allowDismiss) {
+  if (!open.value || !allowDismiss) {
     return;
   }
-  emit("update:modelValue", false);
+  open.value = false;
   emit("close");
 }
 
 watch(
-  () => [props.modelValue, props.allowDismiss] as const,
-  ([isOpen, canDismiss]) => {
-    cleanup();
+  () => [open.value, allowDismiss] as const,
+  ([isOpen, canDismiss], _prev, onCleanup) => {
     if (!isOpen) {
       return;
     }
-    releaseScrim = acquireScrim("dialog");
-    if (canDismiss) {
-      removeEscape = pushEscapeHandler(requestClose);
-    }
+    const releaseScrim = acquireScrim("dialog");
+    const removeEscape = canDismiss ? pushEscapeHandler(requestClose) : null;
+    onCleanup(() => {
+      releaseScrim();
+      removeEscape?.();
+    });
   },
   { immediate: true },
 );
-
-onBeforeUnmount(cleanup);
 </script>
 
 <template>
   <MiuixBottomSheet
-    :model-value="modelValue"
+    v-model="open"
     :title="title"
     :allow-dismiss="allowDismiss"
     :close-on-click-modal="closeOnClickModal"
-    @update:model-value="emit('update:modelValue', $event)"
     @close="emit('close')"
   >
     <template v-if="$slots['start-action']" #start-action>

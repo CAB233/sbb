@@ -1,19 +1,17 @@
 import {
   onScopeDispose,
-  readonly,
-  ref,
+  shallowReadonly,
   shallowRef,
   toValue,
   watch,
   type MaybeRefOrGetter,
-  type Ref,
   type ShallowRef,
 } from "vue";
 
 import type { DesktopHost, DesktopUpdatesState } from "../../app/desktop";
 import { showError } from "../../app/errorStore";
 
-const updateDialogVisible = ref(false);
+const updateDialogVisible = shallowRef(false);
 
 /** Open the global desktop update dialog. */
 export function openUpdateDialog(): void {
@@ -26,8 +24,8 @@ export function closeUpdateDialog(): void {
 }
 
 /** Reactive visibility flag for the global desktop update dialog. */
-export function useUpdateDialogVisible(): Readonly<Ref<boolean>> {
-  return readonly(updateDialogVisible);
+export function useUpdateDialogVisible(): Readonly<ShallowRef<boolean>> {
+  return shallowReadonly(updateDialogVisible);
 }
 
 /** Subscribe to and fetch the desktop host's update state reactively. */
@@ -76,5 +74,5 @@ export function useUpdatesState(
 
   onScopeDispose(stopCurrent);
 
-  return readonly(state);
+  return shallowReadonly(state);
 }

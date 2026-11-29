@@ -34,6 +34,7 @@ const sessions: Session[] = [];
 const snapshot = shallowRef<TaildropSendSessionState[]>([]);
 let sequence = 0;
 let subscribedHost: DesktopHost | null = null;
+let unsubscribeHostSend: (() => void) | null = null;
 
 function publish() {
   snapshot.value = sessions.map((session) => session.state);
@@ -286,8 +287,9 @@ export function startDesktopTaildropSend(
     return;
   }
   if (subscribedHost !== host) {
+    unsubscribeHostSend?.();
     subscribedHost = host;
-    host.taildrop.onSendEvent((event) => {
+    unsubscribeHostSend = host.taildrop.onSendEvent((event) => {
       if (event.type === "progress") {
         applyProgress(event.sessionID, event.fileIndex, event.sentBytes, event.fileCompleted);
       } else {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { onBeforeUnmount, shallowRef, watch } from "vue";
 import {
   MiuixArrowPreference,
   MiuixBasicComponent,
@@ -24,7 +24,7 @@ import styles from "../SettingsView.module.css";
 import SettingsPageHeader from "./SettingsPageHeader.vue";
 import UpdateSettingsSection from "./UpdateSettingsSection.vue";
 
-defineProps<{
+const { theme, accent } = defineProps<{
   theme: ThemePreference;
   accent: AccentPreference;
 }>();
@@ -37,10 +37,15 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const host = useDesktopHost();
 
-const settings = ref<DesktopSettingsState | null>(null);
-const cacheSize = ref<number | null>(null);
-const clearing = ref(false);
-const savingOpenAtLogin = ref(false);
+const settings = shallowRef<DesktopSettingsState | null>(null);
+const cacheSize = shallowRef<number | null>(null);
+const clearing = shallowRef(false);
+const savingOpenAtLogin = shallowRef(false);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 watch(
   host,
@@ -57,30 +62,34 @@ watch(
     currentHost.settings
       .get()
       .then((value) => {
-        if (!stale) {
+        if (!stale && !unmounted) {
           settings.value = value;
         }
       })
-      .catch(showError);
+      .catch((error: unknown) => {
+        if (!stale && !unmounted) {
+          showError(error);
+        }
+      });
     currentHost.settings
       .cacheSize()
       .then((value) => {
-        if (!stale) {
+        if (!stale && !unmounted) {
           cacheSize.value = value;
         }
       })
-      .catch(showError);
+      .catch((error: unknown) => {
+        if (!stale && !unmounted) {
+          showError(error);
+        }
+      });
   },
   { immediate: true },
 );
 
-function refreshOpenAtLogin() {
-  const currentHost = host.value;
-  if (currentHost === null) {
-    return Promise.resolve();
-  }
+function refreshOpenAtLogin(currentHost: NonNullable<typeof host.value>) {
   return currentHost.settings.get().then(({ openAtLogin }) => {
-    if (settings.value !== null) {
+    if (!unmounted && host.value === currentHost && settings.value !== null) {
       settings.value = { ...settings.value, openAtLogin };
     }
   });
@@ -95,13 +104,22 @@ function toggleOpenAtLogin(value: boolean) {
   savingOpenAtLogin.value = true;
   currentHost.settings
     .setOpenAtLogin(value)
-    .then(refreshOpenAtLogin)
-    .catch((error) => {
+    .then(() => refreshOpenAtLogin(currentHost))
+    .catch((error: unknown) => {
+      if (unmounted || host.value !== currentHost) {
+        return undefined;
+      }
       showError(error);
-      return refreshOpenAtLogin().catch(showError);
+      return refreshOpenAtLogin(currentHost).catch((refreshError: unknown) => {
+        if (!unmounted && host.value === currentHost) {
+          showError(refreshError);
+        }
+      });
     })
     .finally(() => {
-      savingOpenAtLogin.value = false;
+      if (!unmounted && host.value === currentHost) {
+        savingOpenAtLogin.value = false;
+      }
     });
 }
 
@@ -133,11 +151,19 @@ function clearCache() {
     .clearCache()
     .then(() => currentHost.settings.cacheSize())
     .then((size) => {
-      cacheSize.value = size;
+      if (!unmounted && host.value === currentHost) {
+        cacheSize.value = size;
+      }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host.value === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      clearing.value = false;
+      if (!unmounted && host.value === currentHost) {
+        clearing.value = false;
+      }
     });
 }
 </script>
@@ -151,7 +177,7 @@ function clearCache() {
       </div>
 
       <template v-else>
-        <MiuixCard :class="[styles.groupCard, styles.overflowVisible]">
+        <MiuixCard :class="styles.groupCard">
           <MiuixBasicComponent :title="t('Language')">
             <template #end>
               <div :class="styles.controlEnd">
@@ -163,7 +189,7 @@ function clearCache() {
           <MiuixBasicComponent :title="t('Appearance')">
             <template #end>
               <div :class="styles.controlEnd">
-                <ThemeSelect :model-value="theme" @change="emit('themeChange', $event)" />
+                <ThemeSelect :model-value="theme" @update:model-value="emit('themeChange', $event)" />
               </div>
             </template>
           </MiuixBasicComponent>
@@ -171,7 +197,7 @@ function clearCache() {
           <MiuixBasicComponent :title="t('Theme')">
             <template #end>
               <div :class="styles.controlEnd">
-                <AccentMenu :model-value="accent" @change="emit('accentChange', $event)" />
+                <AccentMenu :model-value="accent" @update:model-value="emit('accentChange', $event)" />
               </div>
             </template>
           </MiuixBasicComponent>

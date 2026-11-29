@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from "vue";
 import { MiuixCard, MiuixInput, MiuixSmallTitle } from "miuix-vue";
 
 import { formatRelativeTime, isHttpUrl, type DelayTone } from "../api/format";
@@ -30,7 +30,7 @@ const STATE_TONES: Record<string, DelayTone> = {
   error: "bad",
 };
 
-const props = defineProps<{
+const { tag } = defineProps<{
   tag: string;
 }>();
 
@@ -40,7 +40,7 @@ const now = useNow();
 const status = useStream(() => api.value.openVPN);
 
 const endpoint = computed(() =>
-  status.value.data.endpoints.find((entry) => entry.endpointTag === props.tag),
+  status.value.data.endpoints.find((entry) => entry.endpointTag === tag),
 );
 const challenge = computed(() =>
   endpoint.value?.state === "auth-pending" ? endpoint.value.challenge : undefined,
@@ -57,8 +57,8 @@ const visibleChallenge = computed(() => {
 });
 
 const pageTitle = computed(() =>
-  status.value.data.endpoints.length > 1 && props.tag !== ""
-    ? `OpenVPN: ${props.tag}`
+  status.value.data.endpoints.length > 1 && tag !== ""
+    ? `OpenVPN: ${tag}`
     : "OpenVPN",
 );
 
@@ -89,8 +89,8 @@ watch(
   { immediate: true },
 );
 
-const qrOpen = ref(false);
-const qrUrl = ref("");
+const qrOpen = shallowRef(false);
+const qrUrl = shallowRef("");
 
 watch(
   () => (visibleChallenge.value?.kind === "open-url" ? visibleChallenge.value.url : ""),
@@ -109,15 +109,25 @@ function openQrDialog() {
   qrOpen.value = true;
 }
 
-const phase = ref<"idle" | "submitting" | "submitted">("idle");
-const username = ref("");
-const password = ref("");
-const secret = ref("");
-const formRef = ref<HTMLFormElement | null>(null);
+const phase = shallowRef<"idle" | "submitting" | "submitted">("idle");
+const username = shallowRef("");
+const password = shallowRef("");
+const secret = shallowRef("");
+const formRef = useTemplateRef<HTMLFormElement>("formRef");
+let disposed = false;
+
+onBeforeUnmount(() => {
+  disposed = true;
+});
 
 watch(
   () => visibleChallenge.value?.id ?? null,
-  async () => {
+  async (_id, _prev, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
+
     phase.value = "idle";
     const current = visibleChallenge.value;
     username.value = current?.username ?? "";
@@ -128,6 +138,9 @@ watch(
       return;
     }
     await nextTick();
+    if (cancelled) {
+      return;
+    }
     let selector: string | null = null;
     if (current.kind === "credentials") {
       selector = username.value ? "[data-field='password'] input" : "[data-field='username'] input";
@@ -170,13 +183,17 @@ function submitChallenge() {
       secret: secret.value,
     })
     .then(() => {
-      if (visibleChallenge.value?.id === expectedId) {
+      if (!disposed && visibleChallenge.value?.id === expectedId) {
         phase.value = "submitted";
       }
     })
     .catch((error: unknown) => {
-      phase.value = "idle";
-      showError(error);
+      if (!disposed) {
+        if (visibleChallenge.value?.id === expectedId) {
+          phase.value = "idle";
+        }
+        showError(error);
+      }
     });
 }
 </script>

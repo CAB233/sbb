@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import { MiuixTabRow } from "miuix-vue";
 
 import AppSelect from "./AppSelect.vue";
@@ -10,30 +10,25 @@ export interface SegmentedOption {
   label: string;
 }
 
-const props = withDefaults(
-  defineProps<{
-    options: SegmentedOption[];
-    modelValue: string;
-    contour?: boolean;
-  }>(),
-  {
-    contour: true,
-  },
-);
+const { options, contour = true } = defineProps<{
+  options: SegmentedOption[];
+  contour?: boolean;
+}>();
+
+const model = defineModel<string>({ required: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: string];
   change: [value: string];
 }>();
 
-const containerRef = ref<HTMLDivElement | null>(null);
-const measureRef = ref<HTMLDivElement | null>(null);
-const fits = ref(true);
+const containerRef = useTemplateRef<HTMLDivElement>("container");
+const measureRef = useTemplateRef<HTMLDivElement>("measure");
+const fits = shallowRef(true);
 
-const tabLabels = computed(() => props.options.map((option) => option.label));
+const tabLabels = computed(() => options.map((option) => option.label));
 
 const selectedIndex = computed(() => {
-  const idx = props.options.findIndex((option) => option.value === props.modelValue);
+  const idx = options.findIndex((option) => option.value === model.value);
   return idx >= 0 ? idx : 0;
 });
 
@@ -55,14 +50,7 @@ onMounted(() => {
   }
 });
 
-watch(
-  () => props.options,
-  async () => {
-    await nextTick();
-    updateFits();
-  },
-  { deep: true },
-);
+watch(tabLabels, updateFits, { flush: "post" });
 
 onBeforeUnmount(() => {
   observer?.disconnect();
@@ -70,14 +58,14 @@ onBeforeUnmount(() => {
 });
 
 function selectValue(next: string) {
-  if (next !== props.modelValue) {
-    emit("update:modelValue", next);
+  if (next !== model.value) {
+    model.value = next;
     emit("change", next);
   }
 }
 
 function onTabSelect(index: number) {
-  const option = props.options[index];
+  const option = options[index];
   if (option) {
     selectValue(option.value);
   }
@@ -85,8 +73,8 @@ function onTabSelect(index: number) {
 </script>
 
 <template>
-  <div ref="containerRef" :class="styles.container">
-    <div ref="measureRef" class="segmented-measure" aria-hidden="true">
+  <div ref="container" :class="styles.container">
+    <div ref="measure" class="segmented-measure" aria-hidden="true">
       <div class="segmented" :class="styles.measureInner">
         <button
           v-for="option in options"
@@ -110,7 +98,7 @@ function onTabSelect(index: number) {
     <AppSelect
       v-else
       :options="options"
-      :model-value="modelValue"
+      :model-value="model"
       @update:model-value="selectValue"
     />
   </div>

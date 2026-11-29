@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import { MiuixInput, MiuixSwitch } from "miuix-vue";
 
 import type { DesktopHost, DesktopProfileType } from "../../app/desktop";
@@ -14,42 +14,42 @@ export interface CreateProfileInitial {
   remoteUrl?: string;
 }
 
-const props = withDefaults(
-  defineProps<{
-    host: DesktopHost;
-    modelValue?: boolean;
-    title?: string;
-    initial?: CreateProfileInitial;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+const { host, title, initial } = defineProps<{
+  host: DesktopHost;
+  title?: string;
+  initial?: CreateProfileInitial;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
 const { t } = useI18n();
-const name = ref(props.initial?.name ?? "");
-const type = ref<DesktopProfileType>(props.initial?.type ?? "local");
-const remoteUrl = ref(props.initial?.remoteUrl ?? "");
-const autoUpdate = ref(true);
-const interval = ref("60");
-const busy = ref(false);
+const name = shallowRef(initial?.name ?? "");
+const type = shallowRef<DesktopProfileType>(initial?.type ?? "local");
+const remoteUrl = shallowRef(initial?.remoteUrl ?? "");
+const autoUpdate = shallowRef(true);
+const interval = shallowRef("60");
+const busy = shallowRef(false);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 function resetFromInitial() {
-  name.value = props.initial?.name ?? "";
-  type.value = props.initial?.type ?? "local";
-  remoteUrl.value = props.initial?.remoteUrl ?? "";
+  name.value = initial?.name ?? "";
+  type.value = initial?.type ?? "local";
+  remoteUrl.value = initial?.remoteUrl ?? "";
   autoUpdate.value = true;
   interval.value = "60";
   busy.value = false;
 }
 
 watch(
-  () => [props.modelValue, props.initial] as const,
+  () => [model.value, initial] as const,
   ([open]) => {
     if (open) {
       resetFromInitial();
@@ -67,7 +67,7 @@ const valid = computed(
 );
 
 function closeDialog() {
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 
@@ -81,27 +81,38 @@ function create() {
   if (!valid.value || busy.value) {
     return;
   }
+  const currentHost = host;
   busy.value = true;
-  props.host.profiles
+  currentHost.profiles
     .create({
       name: name.value.trim(),
       type: type.value,
-      content: type.value === "local" ? props.initial?.content : undefined,
+      content: type.value === "local" ? initial?.content : undefined,
       remoteUrl: type.value === "remote" ? remoteUrl.value.trim() : undefined,
       autoUpdate: type.value === "remote" ? autoUpdate.value : false,
       autoUpdateIntervalMinutes: type.value === "remote" ? Number(interval.value) || 60 : undefined,
     })
-    .then(closeDialog)
-    .catch(showError)
+    .then(() => {
+      if (!unmounted) {
+        closeDialog();
+      }
+    })
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      busy.value = false;
+      if (!unmounted && host === currentHost) {
+        busy.value = false;
+      }
     });
 }
 </script>
 
 <template>
   <AppDialog
-    :model-value="modelValue"
+    :model-value="model"
     :title="title ?? t('New Profile')"
     @update:model-value="onDialogUpdate"
   >

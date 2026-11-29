@@ -6,7 +6,7 @@ import { useI18n } from "../../app/i18n";
 import { DataLine, EmptyState } from "../../components/ui";
 import crashStyles from "../CrashReportsView.module.css";
 
-const props = defineProps<{
+const { content } = defineProps<{
   content: string;
 }>();
 
@@ -14,7 +14,7 @@ const { t } = useI18n();
 
 const parsed = computed(() => {
   try {
-    const raw: unknown = JSON.parse(props.content);
+    const raw: unknown = JSON.parse(content);
     if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
       const entries: [string, string][] = [];
       for (const [key, value] of Object.entries(raw)) {

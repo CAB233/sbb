@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-import { computed, ref } from "vue";
+import { computed, shallowRef, useTemplateRef } from "vue";
 
 import AppIcon from "./AppIcon.vue";
 import { useOutsideAndEscapeDismiss, usePopoverPosition } from "./popover";
@@ -9,33 +9,39 @@ export interface SelectOption<V extends string | number = string | number> {
   label: string;
 }
 
-const props = withDefaults(
-  defineProps<{
-    id?: string;
-    options: SelectOption<T>[];
-    modelValue: T;
-    disabled?: boolean;
-    inline?: boolean;
-    placeholder?: string;
-    ariaLabel?: string;
-  }>(),
-  {
-    disabled: false,
-    inline: false,
-  },
-);
+const {
+  id,
+  options,
+  disabled = false,
+  inline = false,
+  placeholder,
+  ariaLabel,
+} = defineProps<{
+  id?: string;
+  options: SelectOption<T>[];
+  disabled?: boolean;
+  inline?: boolean;
+  placeholder?: string;
+  ariaLabel?: string;
+}>();
+
+const model = defineModel<T>({ required: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: T];
   change: [value: T];
 }>();
 
-const open = ref(false);
-const anchorRef = ref<HTMLDivElement | null>(null);
-const listRef = ref<HTMLDivElement | null>(null);
+defineSlots<{
+  selected?: (props: { option: SelectOption<T> }) => unknown;
+  option?: (props: { option: SelectOption<T>; selected: boolean }) => unknown;
+}>();
+
+const open = shallowRef(false);
+const anchorRef = useTemplateRef<HTMLDivElement>("anchor");
+const listRef = useTemplateRef<HTMLDivElement>("list");
 
 const selected = computed(() =>
-  props.options.find((option) => option.value === props.modelValue),
+  options.find((option) => option.value === model.value),
 );
 
 function close() {
@@ -44,11 +50,11 @@ function close() {
 
 useOutsideAndEscapeDismiss(() => [anchorRef.value, listRef.value], open, close);
 usePopoverPosition(anchorRef, listRef, open, close, {
-  width: props.inline ? "min-anchor" : "anchor",
+  width: () => (inline ? "min-anchor" : "anchor"),
 });
 
 function toggle() {
-  if (props.disabled) {
+  if (disabled) {
     return;
   }
   open.value = !open.value;
@@ -56,8 +62,8 @@ function toggle() {
 
 function selectOption(value: T) {
   close();
-  if (value !== props.modelValue) {
-    emit("update:modelValue", value);
+  if (value !== model.value) {
+    model.value = value;
     emit("change", value);
   }
 }
@@ -86,7 +92,7 @@ function onKeyDown(event: KeyboardEvent) {
 
 <template>
   <div
-    ref="anchorRef"
+    ref="anchor"
     class="menu-anchor select-anchor"
     :class="{ inline }"
     @keydown="onKeyDown"
@@ -113,7 +119,7 @@ function onKeyDown(event: KeyboardEvent) {
     <Teleport to="body">
       <div
         v-if="open"
-        ref="listRef"
+        ref="list"
         class="menu popover-menu select-menu"
         :class="{ grow: inline }"
         role="listbox"
@@ -124,15 +130,15 @@ function onKeyDown(event: KeyboardEvent) {
           :key="String(option.value)"
           type="button"
           role="option"
-          :aria-selected="option.value === modelValue"
+          :aria-selected="option.value === model"
           class="menu-item"
-          :class="{ selected: option.value === modelValue }"
+          :class="{ selected: option.value === model }"
           @click="selectOption(option.value)"
         >
           <span class="menu-check">
-            <AppIcon v-if="option.value === modelValue" name="check" :size="13" />
+            <AppIcon v-if="option.value === model" name="check" :size="13" />
           </span>
-          <slot name="option" :option="option" :selected="option.value === modelValue">
+          <slot name="option" :option="option" :selected="option.value === model">
             {{ option.label }}
           </slot>
         </button>

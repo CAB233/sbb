@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { MiuixSwitch } from "miuix-vue";
 
 import type { DesktopCrashReportExportOptions, DesktopHost } from "../../app/desktop";
@@ -8,34 +8,33 @@ import { AppButton, AppDialog, AppIcon } from "../../components/ui";
 import { canShareFiles } from "../../lib/sharing";
 import crashStyles from "../CrashReportsView.module.css";
 
-const props = defineProps<{
-  modelValue: boolean;
+const modelValue = defineModel<boolean>({ required: true });
+
+const { host, hasConfiguration, hasLog } = defineProps<{
   host: DesktopHost;
   hasConfiguration: boolean;
   hasLog: boolean;
 }>();
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   save: [options: DesktopCrashReportExportOptions];
   share: [options: DesktopCrashReportExportOptions];
 }>();
 
 const { t } = useI18n();
-const withConfiguration = ref(false);
-const withLog = ref(true);
-const encrypt = ref(false);
+const withConfiguration = shallowRef(false);
+const withLog = shallowRef(true);
+const encrypt = shallowRef(false);
 
-watch(
-  () => props.modelValue,
-  (isOpen) => {
-    if (isOpen) {
-      withConfiguration.value = false;
-      withLog.value = true;
-      encrypt.value = false;
-    }
-  },
-);
+const canShare = computed(() => canShareFiles(host));
+
+watch(modelValue, (isOpen) => {
+  if (isOpen) {
+    withConfiguration.value = false;
+    withLog.value = true;
+    encrypt.value = false;
+  }
+});
 
 const ageHintParts = computed(() => {
   const raw = t(
@@ -56,13 +55,13 @@ const ageHintParts = computed(() => {
 function currentOptions(): DesktopCrashReportExportOptions {
   return {
     withConfiguration: withConfiguration.value,
-    withLog: props.hasLog ? withLog.value : true,
+    withLog: hasLog ? withLog.value : true,
     encrypt: encrypt.value,
   };
 }
 
 function close() {
-  emit("update:modelValue", false);
+  modelValue.value = false;
 }
 
 function save() {
@@ -79,11 +78,7 @@ function share() {
 </script>
 
 <template>
-  <AppDialog
-    :model-value="modelValue"
-    :title="t('Share')"
-    @update:model-value="emit('update:modelValue', $event)"
-  >
+  <AppDialog v-model="modelValue" :title="t('Share')">
     <div v-if="hasConfiguration || hasLog" :class="crashStyles.shareSection">
       <label v-if="hasLog" class="toggle-line">
         <span>{{ t("With Log") }}</span>
@@ -124,7 +119,7 @@ function share() {
         <AppIcon name="save" :size="13" />
         {{ t("Save") }}
       </AppButton>
-      <AppButton v-if="canShareFiles(host)" variant="primary" @click="share">
+      <AppButton v-if="canShare" variant="primary" @click="share">
         <AppIcon name="share" :size="13" />
         {{ t("Share") }}
       </AppButton>

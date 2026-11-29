@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, shallowRef } from "vue";
 import { Code } from "@connectrpc/connect";
-import { MiuixCard } from "miuix-vue";
 
 import type { ConnectionRow } from "../api/daemon";
 import {
@@ -43,6 +42,8 @@ import {
 } from "../components/ui";
 import styles from "./ConnectionsView.module.css";
 
+defineOptions({ inheritAttrs: false });
+
 const STATE_OPTIONS: { value: ConnectionStateFilter; label: MessageKey }[] = [
   { value: "active", label: "Active" },
   { value: "closed", label: "Closed" },
@@ -60,6 +61,22 @@ const SORT_OPTIONS: { value: ConnectionSortMode; label: MessageKey }[] = [
   { value: "traffic", label: "By traffic" },
   { value: "trafficTotal", label: "By traffic total" },
 ];
+
+interface VisibleConnectionRow {
+  id: string;
+  networkUpper: string;
+  title: string;
+  active: boolean;
+  statusLabel: string;
+  upRate: string;
+  downRate: string;
+  upTotal: string;
+  downTotal: string;
+  createdClock: string;
+  duration: string;
+  inboundLabel: string;
+  outboundLabel: string;
+}
 
 function plainMatch(row: ConnectionRow, query: string): boolean {
   const connection = row.connection;
@@ -121,10 +138,10 @@ const { t, language } = useI18n();
 const connections = useStream(() => api.value.connections);
 const isMobile = useIsMobile();
 
-const stateFilter = ref<ConnectionStateFilter>(loadConnectionStateFilter());
-const sortMode = ref<ConnectionSortMode>(loadConnectionSortMode());
-const search = ref("");
-const detailId = ref<string | null>(null);
+const stateFilter = shallowRef<ConnectionStateFilter>(loadConnectionStateFilter());
+const sortMode = shallowRef<ConnectionSortMode>(loadConnectionSortMode());
+const search = shallowRef("");
+const detailId = shallowRef<string | null>(null);
 
 const localizedStateOptions = computed<SegmentedOption[]>(() =>
   STATE_OPTIONS.map((option) => ({
@@ -193,7 +210,31 @@ const rows = computed(() => {
   return result;
 });
 
-const visibleRows = computed(() => rows.value.slice(0, 500));
+const visibleRows = computed<VisibleConnectionRow[]>(() => {
+  const activeLabel = t("Active");
+  const closedLabel = t("Closed");
+  return rows.value.slice(0, 500).map((row) => {
+    const conn = row.connection;
+    const active = row.closedAt === null;
+    const chain = [...conn.chainList].reverse();
+    const createdAt = Number(conn.createdAt);
+    return {
+      id: conn.id,
+      networkUpper: conn.network.toUpperCase(),
+      title: conn.domain || conn.destination,
+      active,
+      statusLabel: active ? activeLabel : closedLabel,
+      upRate: active ? `↑ ${formatBytes(row.uplinkRate)}/s` : "",
+      downRate: active ? `↓ ${formatBytes(row.downlinkRate)}/s` : "",
+      upTotal: `↑ ${formatBytes(row.uplinkTotal)}`,
+      downTotal: `↓ ${formatBytes(row.downlinkTotal)}`,
+      createdClock: active ? "" : formatClockTime(createdAt),
+      duration: active ? "" : formatDurationMs(row.closedAt! - createdAt),
+      inboundLabel: `${conn.inboundType}/${conn.inbound}`,
+      outboundLabel: active ? (chain[0] ?? conn.outbound) : chain.join(" / "),
+    };
+  });
+});
 
 const emptyMessage = computed(() =>
   t(
@@ -214,10 +255,6 @@ const detailActive = computed(() => detailRow.value?.closedAt === null);
 const detailChain = computed(() =>
   detailRow.value ? [...detailRow.value.connection.chainList].reverse() : [],
 );
-
-function rowChain(row: ConnectionRow): string[] {
-  return [...row.connection.chainList].reverse();
-}
 
 function closeAllConnections() {
   void api.value.closeAllConnections().catch(showError);
@@ -302,63 +339,63 @@ function closeDetailConnection() {
     </div>
 
     <div v-if="visibleRows.length > 0" :class="styles.connectionList">
-      <MiuixCard
+      <button
         v-for="row in visibleRows"
-        :key="row.connection.id"
-        press-feedback="sink"
-        show-indication
+        :key="row.id"
+        v-memo="[
+          row.title,
+          row.active,
+          row.statusLabel,
+          row.upRate,
+          row.downRate,
+          row.upTotal,
+          row.downTotal,
+          row.createdClock,
+          row.duration,
+          row.inboundLabel,
+          row.outboundLabel,
+        ]"
+        type="button"
         :class="styles.connectionCard"
-        role="button"
-        tabindex="0"
-        @click="detailId = row.connection.id"
-        @keydown.enter.prevent="detailId = row.connection.id"
-        @keydown.space.prevent="detailId = row.connection.id"
+        @click="detailId = row.id"
       >
         <div :class="styles.connectionRow">
           <div :class="styles.head">
-            <Badge>{{ row.connection.network.toUpperCase() }}</Badge>
-            <span :class="styles.destination">
-              {{ row.connection.domain || row.connection.destination }}
-            </span>
+            <span class="badge">{{ row.networkUpper }}</span>
+            <span :class="styles.destination">{{ row.title }}</span>
             <span :class="styles.spacer" />
-            <Badge :tone="row.closedAt === null ? 'good' : 'danger'">
-              {{ row.closedAt === null ? t("Active") : t("Closed") }}
-            </Badge>
+            <span class="badge" :class="row.active ? 'good' : 'danger'">
+              {{ row.statusLabel }}
+            </span>
           </div>
           <div :class="styles.columns">
-            <template v-if="row.closedAt === null">
+            <template v-if="row.active">
               <div>
-                <span>↑ {{ formatBytes(row.uplinkRate) }}/s</span>
-                <span>↓ {{ formatBytes(row.downlinkRate) }}/s</span>
+                <span>{{ row.upRate }}</span>
+                <span>{{ row.downRate }}</span>
               </div>
               <div>
-                <span>↑ {{ formatBytes(row.uplinkTotal) }}</span>
-                <span>↓ {{ formatBytes(row.downlinkTotal) }}</span>
+                <span>{{ row.upTotal }}</span>
+                <span>{{ row.downTotal }}</span>
               </div>
             </template>
             <template v-else>
               <div>
-                <span>↑ {{ formatBytes(row.uplinkTotal) }}</span>
-                <span>↓ {{ formatBytes(row.downlinkTotal) }}</span>
+                <span>{{ row.upTotal }}</span>
+                <span>{{ row.downTotal }}</span>
               </div>
               <div>
-                <span>{{ formatClockTime(Number(row.connection.createdAt)) }}</span>
-                <span>{{ formatDurationMs(row.closedAt - Number(row.connection.createdAt)) }}</span>
+                <span>{{ row.createdClock }}</span>
+                <span>{{ row.duration }}</span>
               </div>
             </template>
             <div :class="styles.right">
-              <span>{{ row.connection.inboundType }}/{{ row.connection.inbound }}</span>
-              <span>
-                {{
-                  row.closedAt === null
-                    ? (rowChain(row)[0] ?? row.connection.outbound)
-                    : rowChain(row).join(" / ")
-                }}
-              </span>
+              <span>{{ row.inboundLabel }}</span>
+              <span>{{ row.outboundLabel }}</span>
             </div>
           </div>
         </div>
-      </MiuixCard>
+      </button>
     </div>
 
     <div v-if="rows.length > 500" class="hint" :class="styles.limitHint">
@@ -367,150 +404,151 @@ function closeDetailConnection() {
   </div>
 
   <DetailShell
-    v-if="detailRow !== null"
-    :open="true"
+    :open="detailRow !== null"
     :back-label="t('Connections')"
     :title="t('Connection')"
     @close="detailId = null"
   >
-    <template #accessory>
+    <template v-if="detailRow !== null" #accessory>
       <Badge :tone="detailActive ? 'good' : 'danger'">
         {{ detailActive ? t("Active") : t("Closed") }}
       </Badge>
     </template>
 
-    <div class="hint" :class="styles.detailId">
-      <CopyValue :value="detailRow.connection.id" />
-    </div>
-
-    <DetailSection :title="t('Traffic')">
-      <DataLine
-        :label="t('Created at')"
-        :value="formatDateTime(Number(detailRow.connection.createdAt), language)"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.closedAt !== null"
-        :label="t('Closed at')"
-        :value="formatDateTime(detailRow.closedAt, language)"
-        mono
-      />
-      <DataLine :label="t('Uplink')" :value="formatBytes(detailRow.uplinkTotal)" mono />
-      <DataLine :label="t('Downlink')" :value="formatBytes(detailRow.downlinkTotal)" mono />
-    </DetailSection>
-
-    <DetailSection :title="t('Metadata')">
-      <DataLine
-        v-if="detailRow.connection.inbound"
-        :label="t('Inbound')"
-        :value="detailRow.connection.inbound"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.inboundType"
-        :label="t('Inbound type')"
-        :value="detailRow.connection.inboundType"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.ipVersion > 0"
-        :label="t('IP version')"
-        :value="`IPv${detailRow.connection.ipVersion}`"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.network"
-        :label="t('Network')"
-        :value="detailRow.connection.network.toUpperCase()"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.source"
-        :label="t('Source')"
-        mono
-      >
-        <CopyValue :value="detailRow.connection.source" />
-      </DataLine>
-      <DataLine
-        v-if="detailRow.connection.destination"
-        :label="t('Destination')"
-        mono
-      >
-        <CopyValue :value="detailRow.connection.destination" />
-      </DataLine>
-      <DataLine
-        v-if="detailRow.connection.domain"
-        :label="t('Domain')"
-        mono
-      >
-        <CopyValue :value="detailRow.connection.domain" />
-      </DataLine>
-      <DataLine
-        v-if="detailRow.connection.protocol"
-        :label="t('Protocol')"
-        :value="detailRow.connection.protocol"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.user"
-        :label="t('User')"
-        :value="detailRow.connection.user"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.fromOutbound"
-        :label="t('From outbound')"
-        :value="detailRow.connection.fromOutbound"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.rule"
-        :label="t('Match rule')"
-        :value="detailRow.connection.rule"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.outbound"
-        :label="t('Outbound')"
-        :value="detailRow.connection.outbound"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.outboundType"
-        :label="t('Outbound type')"
-        :value="detailRow.connection.outboundType"
-        mono
-      />
-      <DataLine
-        v-if="detailChain.length > 1"
-        :label="t('Chain')"
-        :value="detailChain.join(' / ')"
-        mono
-      />
-    </DetailSection>
-
-    <DetailSection v-if="detailRow.connection.processInfo" :title="t('Process')">
-      <DataLine
-        :label="t('Process')"
-        :value="`${detailRow.connection.processInfo.processPath} (${detailRow.connection.processInfo.processId})`"
-        mono
-      />
-      <DataLine
-        v-if="detailRow.connection.processInfo.userName"
-        :label="t('User')"
-        :value="detailRow.connection.processInfo.userName"
-        mono
-      />
-    </DetailSection>
-
-    <template v-if="detailActive">
-      <hr :class="styles.divider" />
-      <div class="row-actions">
-        <AppButton variant="danger" @click="closeDetailConnection">
-          <AppIcon name="close" :size="14" />
-          {{ t("Close connection") }}
-        </AppButton>
+    <template v-if="detailRow !== null">
+      <div class="hint" :class="styles.detailId">
+        <CopyValue :value="detailRow.connection.id" />
       </div>
+
+      <DetailSection :title="t('Traffic')">
+        <DataLine
+          :label="t('Created at')"
+          :value="formatDateTime(Number(detailRow.connection.createdAt), language)"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.closedAt !== null"
+          :label="t('Closed at')"
+          :value="formatDateTime(detailRow.closedAt, language)"
+          mono
+        />
+        <DataLine :label="t('Uplink')" :value="formatBytes(detailRow.uplinkTotal)" mono />
+        <DataLine :label="t('Downlink')" :value="formatBytes(detailRow.downlinkTotal)" mono />
+      </DetailSection>
+
+      <DetailSection :title="t('Metadata')">
+        <DataLine
+          v-if="detailRow.connection.inbound"
+          :label="t('Inbound')"
+          :value="detailRow.connection.inbound"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.inboundType"
+          :label="t('Inbound type')"
+          :value="detailRow.connection.inboundType"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.ipVersion > 0"
+          :label="t('IP version')"
+          :value="`IPv${detailRow.connection.ipVersion}`"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.network"
+          :label="t('Network')"
+          :value="detailRow.connection.network.toUpperCase()"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.source"
+          :label="t('Source')"
+          mono
+        >
+          <CopyValue :value="detailRow.connection.source" />
+        </DataLine>
+        <DataLine
+          v-if="detailRow.connection.destination"
+          :label="t('Destination')"
+          mono
+        >
+          <CopyValue :value="detailRow.connection.destination" />
+        </DataLine>
+        <DataLine
+          v-if="detailRow.connection.domain"
+          :label="t('Domain')"
+          mono
+        >
+          <CopyValue :value="detailRow.connection.domain" />
+        </DataLine>
+        <DataLine
+          v-if="detailRow.connection.protocol"
+          :label="t('Protocol')"
+          :value="detailRow.connection.protocol"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.user"
+          :label="t('User')"
+          :value="detailRow.connection.user"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.fromOutbound"
+          :label="t('From outbound')"
+          :value="detailRow.connection.fromOutbound"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.rule"
+          :label="t('Match rule')"
+          :value="detailRow.connection.rule"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.outbound"
+          :label="t('Outbound')"
+          :value="detailRow.connection.outbound"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.outboundType"
+          :label="t('Outbound type')"
+          :value="detailRow.connection.outboundType"
+          mono
+        />
+        <DataLine
+          v-if="detailChain.length > 1"
+          :label="t('Chain')"
+          :value="detailChain.join(' / ')"
+          mono
+        />
+      </DetailSection>
+
+      <DetailSection v-if="detailRow.connection.processInfo" :title="t('Process')">
+        <DataLine
+          :label="t('Process')"
+          :value="`${detailRow.connection.processInfo.processPath} (${detailRow.connection.processInfo.processId})`"
+          mono
+        />
+        <DataLine
+          v-if="detailRow.connection.processInfo.userName"
+          :label="t('User')"
+          :value="detailRow.connection.processInfo.userName"
+          mono
+        />
+      </DetailSection>
+
+      <template v-if="detailActive">
+        <hr :class="styles.divider" />
+        <div class="row-actions">
+          <AppButton variant="danger" @click="closeDetailConnection">
+            <AppIcon name="close" :size="14" />
+            {{ t("Close connection") }}
+          </AppButton>
+        </div>
+      </template>
     </template>
   </DetailShell>
 </template>

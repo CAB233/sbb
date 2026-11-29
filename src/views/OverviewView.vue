@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, shallowRef, useTemplateRef, watch } from "vue";
 import { MiuixSwitch } from "miuix-vue";
 
 import { formatBytes, formatMemoryBytes } from "../api/format";
-import { useStream, type StreamSnapshot, type StreamStore } from "../api/stream";
-import { useApi, useIsMobile } from "../app/context";
+import { useStream } from "../api/stream";
+import { useApi } from "../app/context";
 import {
   DASHBOARD_CARDS,
   groupCardRows,
@@ -25,11 +25,10 @@ import { useI18n } from "../app/i18n";
 import PageHeader from "../components/PageHeader.vue";
 import StreamBanner from "../components/StreamBanner.vue";
 import {
+  AdaptiveModal,
   AdaptiveSegmented,
-  AppBottomSheet,
   AppButton,
   AppCard,
-  AppDialog,
   AppIcon,
   AppIconButton,
   DataLine,
@@ -40,33 +39,12 @@ import { ServiceStatus_Type } from "../gen/daemon/started_service_pb";
 import { ProfileCard, SystemProxyCard } from "./ProfileViews";
 import styles from "./OverviewView.module.css";
 
-function useConditionalStream<T>(
-  getStore: () => StreamStore<T>,
-  isEnabled: () => boolean,
-) {
-  const snapshot = shallowRef<StreamSnapshot<T>>(getStore().getSnapshot());
-  watchEffect((onCleanup) => {
-    const store = getStore();
-    if (!isEnabled()) {
-      snapshot.value = store.getSnapshot();
-      return;
-    }
-    snapshot.value = store.getSnapshot();
-    const unsubscribe = store.subscribe(() => {
-      snapshot.value = store.getSnapshot();
-    });
-    onCleanup(unsubscribe);
-  });
-  return snapshot;
-}
-
 const api = useApi();
 const { t } = useI18n();
 const host = useLocalDesktopHost();
-const isMobile = useIsMobile();
 const serviceStatus = useStream(() => api.value.serviceStatus);
 
-const cardsConfig = ref<DashboardCardsConfig>(
+const cardsConfig = shallowRef<DashboardCardsConfig>(
   loadDashboardCardsConfig(host.value !== null),
 );
 watch(
@@ -76,7 +54,7 @@ watch(
   },
 );
 
-const managing = ref(false);
+const managing = shallowRef(false);
 const statusType = computed(() => serviceStatus.value.data.status?.status);
 const started = computed(() => statusType.value === ServiceStatus_Type.STARTED);
 
@@ -96,14 +74,8 @@ const stateLabel = computed<string | null>(() => {
   }
 });
 
-const status = useConditionalStream(
-  () => api.value.status,
-  () => started.value,
-);
-const clashMode = useConditionalStream(
-  () => api.value.clashMode,
-  () => started.value,
-);
+const status = useStream(() => api.value.status, { enabled: started });
+const clashMode = useStream(() => api.value.clashMode, { enabled: started });
 
 const [currentMode, setPendingMode] = usePendingValue(
   () => clashMode.value.data.currentMode,
@@ -191,9 +163,8 @@ const managedCards = computed<ManagedCardItem[]>(() => {
   return result;
 });
 
-const dragIndex = ref<number | null>(null);
-const dialogListRef = ref<HTMLDivElement | null>(null);
-const sheetListRef = ref<HTMLDivElement | null>(null);
+const dragIndex = shallowRef<number | null>(null);
+const cardListRef = useTemplateRef<HTMLDivElement>("cardList");
 
 function startDrag(index: number, event: PointerEvent) {
   event.preventDefault();
@@ -201,7 +172,8 @@ function startDrag(index: number, event: PointerEvent) {
   dragIndex.value = index;
 }
 
-function moveDrag(listEl: HTMLDivElement | null, event: PointerEvent) {
+function moveDrag(event: PointerEvent) {
+  const listEl = cardListRef.value;
   if (dragIndex.value === null || !listEl) {
     return;
   }
@@ -234,13 +206,6 @@ function onToggleCard(card: DashboardCardId) {
 
 function onResetCards() {
   updateCardsConfig(resetDashboardCardsConfig(host.value !== null));
-}
-
-function onManagingChange(value: boolean) {
-  if (!value) {
-    dragIndex.value = null;
-  }
-  managing.value = value;
 }
 </script>
 
@@ -362,128 +327,71 @@ function onManagingChange(value: boolean) {
       {{ stateLabel }}
     </EmptyState>
 
-    <AppDialog
-      :model-value="managing && !isMobile"
+    <AdaptiveModal
+      v-model="managing"
       :title="t('Dashboard Items')"
-      @update:model-value="onManagingChange"
+      @close="endDrag"
     >
-      <div ref="dialogListRef" :class="styles.cardManageList">
-        <div
-          v-for="item in managedCards"
-          :key="item.id"
-          :class="[styles.cardManageRow, dragIndex === item.index && styles.dragging]"
-        >
-          <span
-            :class="styles.dragHandle"
-            @pointerdown="startDrag(item.index, $event)"
-            @pointermove="moveDrag(dialogListRef, $event)"
-            @pointerup="endDrag"
-            @pointercancel="endDrag"
+      <template #default="{ close, presentation }">
+        <div ref="cardList" :class="styles.cardManageList">
+          <div
+            v-for="item in managedCards"
+            :key="item.id"
+            :class="[styles.cardManageRow, dragIndex === item.index && styles.dragging]"
           >
-            <AppIcon name="drag_handle" :size="14" />
-          </span>
-          <AppIcon :name="item.icon" :size="16" :class="styles.rowIcon" />
-          <span :class="styles.cardManageTitle">{{ item.title }}</span>
-          <span :class="styles.reorderButtons">
-            <AppIconButton
-              :class="styles.reorderButton"
-              :aria-label="t('Arrow up')"
-              :disabled="item.index === 0"
-              @click="moveItem(item.index, -1)"
+            <span
+              :class="styles.dragHandle"
+              @pointerdown="startDrag(item.index, $event)"
+              @pointermove="moveDrag($event)"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
             >
-              <AppIcon name="expand_less" :size="14" />
-            </AppIconButton>
-            <AppIconButton
-              :class="styles.reorderButton"
-              :aria-label="t('Arrow down')"
-              :disabled="item.index === cardsConfig.order.length - 1"
-              @click="moveItem(item.index, 1)"
-            >
-              <AppIcon name="expand_more" :size="14" />
-            </AppIconButton>
-          </span>
-          <MiuixSwitch
-            :model-value="item.enabled"
-            :disabled="item.permanent"
-            :aria-label="item.title"
-            @update:model-value="onToggleCard(item.id)"
-          />
+              <AppIcon name="drag_handle" :size="14" />
+            </span>
+            <AppIcon :name="item.icon" :size="16" :class="styles.rowIcon" />
+            <span :class="styles.cardManageTitle">{{ item.title }}</span>
+            <span :class="styles.reorderButtons">
+              <AppIconButton
+                :class="styles.reorderButton"
+                :aria-label="t('Arrow up')"
+                :disabled="item.index === 0"
+                @click="moveItem(item.index, -1)"
+              >
+                <AppIcon name="expand_less" :size="14" />
+              </AppIconButton>
+              <AppIconButton
+                :class="styles.reorderButton"
+                :aria-label="t('Arrow down')"
+                :disabled="item.index === cardsConfig.order.length - 1"
+                @click="moveItem(item.index, 1)"
+              >
+                <AppIcon name="expand_more" :size="14" />
+              </AppIconButton>
+            </span>
+            <MiuixSwitch
+              :model-value="item.enabled"
+              :disabled="item.permanent"
+              :aria-label="item.title"
+              @update:model-value="onToggleCard(item.id)"
+            />
+          </div>
         </div>
-      </div>
-      <div class="row-actions dialog-actions">
-        <AppButton
-          variant="danger"
-          :class="styles.resetButton"
-          @click="onResetCards"
-        >
-          {{ t("Reset") }}
-        </AppButton>
-        <AppButton variant="primary" @click="onManagingChange(false)">
-          {{ t("Done") }}
-        </AppButton>
-      </div>
-    </AppDialog>
-
-    <AppBottomSheet
-      :model-value="managing && isMobile"
-      :title="t('Dashboard Items')"
-      @update:model-value="onManagingChange"
-    >
-      <div ref="sheetListRef" :class="styles.cardManageList">
         <div
-          v-for="item in managedCards"
-          :key="item.id"
-          :class="[styles.cardManageRow, dragIndex === item.index && styles.dragging]"
+          class="row-actions dialog-actions"
+          :class="presentation === 'sheet' && styles.sheetFooter"
         >
-          <span
-            :class="styles.dragHandle"
-            @pointerdown="startDrag(item.index, $event)"
-            @pointermove="moveDrag(sheetListRef, $event)"
-            @pointerup="endDrag"
-            @pointercancel="endDrag"
+          <AppButton
+            variant="danger"
+            :class="styles.resetButton"
+            @click="onResetCards"
           >
-            <AppIcon name="drag_handle" :size="14" />
-          </span>
-          <AppIcon :name="item.icon" :size="16" :class="styles.rowIcon" />
-          <span :class="styles.cardManageTitle">{{ item.title }}</span>
-          <span :class="styles.reorderButtons">
-            <AppIconButton
-              :class="styles.reorderButton"
-              :aria-label="t('Arrow up')"
-              :disabled="item.index === 0"
-              @click="moveItem(item.index, -1)"
-            >
-              <AppIcon name="expand_less" :size="14" />
-            </AppIconButton>
-            <AppIconButton
-              :class="styles.reorderButton"
-              :aria-label="t('Arrow down')"
-              :disabled="item.index === cardsConfig.order.length - 1"
-              @click="moveItem(item.index, 1)"
-            >
-              <AppIcon name="expand_more" :size="14" />
-            </AppIconButton>
-          </span>
-          <MiuixSwitch
-            :model-value="item.enabled"
-            :disabled="item.permanent"
-            :aria-label="item.title"
-            @update:model-value="onToggleCard(item.id)"
-          />
+            {{ t("Reset") }}
+          </AppButton>
+          <AppButton variant="primary" @click="close">
+            {{ t("Done") }}
+          </AppButton>
         </div>
-      </div>
-      <div class="row-actions dialog-actions" :class="styles.sheetFooter">
-        <AppButton
-          variant="danger"
-          :class="styles.resetButton"
-          @click="onResetCards"
-        >
-          {{ t("Reset") }}
-        </AppButton>
-        <AppButton variant="primary" @click="onManagingChange(false)">
-          {{ t("Done") }}
-        </AppButton>
-      </div>
-    </AppBottomSheet>
+      </template>
+    </AdaptiveModal>
   </div>
 </template>

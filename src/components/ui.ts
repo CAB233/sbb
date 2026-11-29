@@ -6,6 +6,7 @@ export { default as AppIconButton } from "./ui/AppIconButton.vue";
 export { default as AppSpinner } from "./ui/AppSpinner.vue";
 export { default as AppDialog } from "./ui/AppDialog.vue";
 export { default as AppBottomSheet } from "./ui/AppBottomSheet.vue";
+export { default as AdaptiveModal } from "./ui/AdaptiveModal.vue";
 export { default as AppSelect, type SelectOption } from "./ui/AppSelect.vue";
 export { default as AdaptiveSegmented, type SegmentedOption } from "./ui/AdaptiveSegmented.vue";
 export { default as AppMenu } from "./ui/AppMenu.vue";

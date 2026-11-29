@@ -1,12 +1,11 @@
 import {
   computed,
-  onScopeDispose,
-  readonly,
-  ref,
+  shallowReadonly,
+  shallowRef,
   toValue,
   watch,
   type MaybeRefOrGetter,
-  type Ref,
+  type ShallowRef,
 } from "vue";
 
 import { normalizeServerUrl } from "../api/config";
@@ -26,22 +25,15 @@ const PROBE_TIMEOUT_MS = 8000;
 export function useServerReachability(
   url: MaybeRefOrGetter<string>,
   secret: MaybeRefOrGetter<string>,
-): Readonly<Ref<Reachability>> {
+): Readonly<ShallowRef<Reachability>> {
   const { t, language } = useI18n();
   const normalized = computed(() => normalizeServerUrl(toValue(url)));
-  const state = ref<Reachability>({ status: "idle", error: null });
+  const state = shallowRef<Reachability>({ status: "idle", error: null });
   let firstRun = true;
-  let cleanupCurrent: (() => void) | null = null;
-
-  const stopCurrent = () => {
-    cleanupCurrent?.();
-    cleanupCurrent = null;
-  };
 
   watch(
     () => [normalized.value, toValue(secret), language.value] as const,
-    ([nextUrl, nextSecret, nextLang]) => {
-      stopCurrent();
+    ([nextUrl, nextSecret, nextLang], _prev, onCleanup) => {
       const immediate = firstRun;
       firstRun = false;
 
@@ -87,19 +79,17 @@ export function useServerReachability(
           });
       }, immediate ? 0 : DEBOUNCE_MS);
 
-      cleanupCurrent = () => {
+      onCleanup(() => {
         cancelled = true;
         clearTimeout(debounce);
         if (timeout !== undefined) {
           clearTimeout(timeout);
         }
         controller.abort();
-      };
+      });
     },
     { immediate: true },
   );
 
-  onScopeDispose(stopCurrent);
-
-  return readonly(state) as Readonly<Ref<Reachability>>;
+  return shallowReadonly(state);
 }

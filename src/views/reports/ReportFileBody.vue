@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import { showSnackbar } from "miuix-vue";
 
 import { navigate } from "../../app/context";
@@ -22,7 +22,7 @@ import {
 import MetadataCard from "./MetadataCard.vue";
 import type { ReportKind } from "./ReportDetailBody.vue";
 
-const props = defineProps<{
+const { kind, name, file, timestamp } = defineProps<{
   kind: ReportKind;
   name: string;
   file: string;
@@ -31,7 +31,12 @@ const props = defineProps<{
 
 const host = useLocalDesktopHost();
 const { t, language } = useI18n();
-const content = ref<string | null>(null);
+const content = shallowRef<string | null>(null);
+let disposed = false;
+
+onBeforeUnmount(() => {
+  disposed = true;
+});
 
 const LIST_PATHS: Record<ReportKind, string> = {
   crash: "tools/crash-reports",
@@ -39,42 +44,42 @@ const LIST_PATHS: Record<ReportKind, string> = {
   power: "tools/power-reports",
 };
 
-const listPath = computed(() => LIST_PATHS[props.kind]);
+const listPath = computed(() => LIST_PATHS[kind]);
 
 const detailPath = computed(() => {
-  if (props.kind === "crash") {
-    const base = `tools/crash-reports/${encodeURIComponent(props.name)}`;
-    return props.timestamp !== null ? `${base}?at=${props.timestamp}` : base;
+  if (kind === "crash") {
+    const base = `tools/crash-reports/${encodeURIComponent(name)}`;
+    return timestamp !== null ? `${base}?at=${timestamp}` : base;
   }
-  if (props.kind === "oom") {
-    return oomReportPath(props.name, props.timestamp);
+  if (kind === "oom") {
+    return oomReportPath(name, timestamp);
   }
-  return powerReportPath(props.name, props.timestamp);
+  return powerReportPath(name, timestamp);
 });
 
 const pageTitle = computed(() => {
-  if (props.kind === "crash") {
-    return crashReportFileDisplayName(props.file, t);
+  if (kind === "crash") {
+    return crashReportFileDisplayName(file, t);
   }
-  if (props.kind === "oom") {
-    return oomReportFileDisplayName(props.file, t);
+  if (kind === "oom") {
+    return oomReportFileDisplayName(file, t);
   }
-  return powerReportFileDisplayName(props.file, t);
+  return powerReportFileDisplayName(file, t);
 });
 
 const backLabel = computed(() => {
-  if (props.kind === "crash") {
-    return crashReportTitle(props.name, props.timestamp, language.value);
+  if (kind === "crash") {
+    return crashReportTitle(name, timestamp, language.value);
   }
-  if (props.kind === "oom") {
-    return oomReportTitle(props.name, props.timestamp, language.value);
+  if (kind === "oom") {
+    return oomReportTitle(name, timestamp, language.value);
   }
-  return powerReportTitle(props.name, props.timestamp, language.value);
+  return powerReportTitle(name, timestamp, language.value);
 });
 
 watch(
-  [host, () => props.kind, () => props.name, () => props.file],
-  ([currentHost, kind, name, file], _prev, onCleanup) => {
+  [host, () => kind, () => name, () => file],
+  ([currentHost, currentKind, currentName, currentFile], _prev, onCleanup) => {
     if (currentHost === null) {
       content.value = null;
       return;
@@ -84,16 +89,16 @@ watch(
       stale = true;
     });
     content.value = null;
-    currentHost.reports[kind]
-      .read(name)
+    currentHost.reports[currentKind]
+      .read(currentName)
       .then((files) => {
-        if (!stale) {
-          content.value = files.find((entry) => entry.name === file)?.content ?? "";
+        if (!stale && !disposed) {
+          content.value = files.find((entry) => entry.name === currentFile)?.content ?? "";
         }
       })
       .catch((error: unknown) => {
         showError(error);
-        if (!stale) {
+        if (!stale && !disposed) {
           content.value = "";
         }
       });
@@ -123,14 +128,14 @@ function downloadContent() {
   if (!text) {
     return;
   }
-  const type = props.file.endsWith(".json")
+  const type = file.endsWith(".json")
     ? "application/json;charset=utf-8"
     : "text/plain;charset=utf-8";
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${props.name}-${props.file}`;
+  link.download = `${name}-${file}`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -142,9 +147,13 @@ function removeReport() {
   if (currentHost === null) {
     return;
   }
-  currentHost.reports[props.kind]
-    .remove(props.name)
-    .then(() => navigate(listPath.value))
+  currentHost.reports[kind]
+    .remove(name)
+    .then(() => {
+      if (!disposed) {
+        navigate(listPath.value);
+      }
+    })
     .catch(showError);
 }
 </script>

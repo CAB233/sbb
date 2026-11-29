@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ReportDetailBody from "./ReportDetailBody.vue";
 
-defineProps<{
+const { name, recordedAt } = defineProps<{
   name: string;
   recordedAt: number | null;
 }>();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import {
   MiuixCard,
   MiuixDivider,
@@ -25,6 +25,7 @@ import { oomReportPath } from "../reportFormat";
 import ReportListCard, { type ReportListItem } from "./ReportListCard.vue";
 
 const MEMORY_LIMIT_OPTIONS_MB = [50, 100, 200, 300, 500, 750, 1024];
+const MEMORY_LIMIT_ITEMS = MEMORY_LIMIT_OPTIONS_MB.map((value) => `${value} MB`);
 
 const host = useLocalDesktopHost();
 const api = useApi();
@@ -34,13 +35,15 @@ const started = computed(
   () => serviceStatus.value.data.status?.status === ServiceStatus_Type.STARTED,
 );
 
-const reports = ref<DesktopOOMReport[] | null>(null);
-const settings = ref<DesktopSettingsState | null>(null);
+const reports = shallowRef<DesktopOOMReport[] | null>(null);
+const settings = shallowRef<DesktopSettingsState | null>(null);
 
 let loadToken = 0;
 let triggerTimer: ReturnType<typeof setTimeout> | null = null;
+let disposed = false;
 
 onBeforeUnmount(() => {
+  disposed = true;
   if (triggerTimer !== null) {
     clearTimeout(triggerTimer);
     triggerTimer = null;
@@ -57,13 +60,13 @@ function reload() {
   currentHost.reports.oom
     .list()
     .then((list) => {
-      if (token === loadToken && host.value === currentHost) {
+      if (!disposed && token === loadToken && host.value === currentHost) {
         reports.value = list;
       }
     })
     .catch((error: unknown) => {
       showError(error);
-      if (token === loadToken && host.value === currentHost) {
+      if (!disposed && token === loadToken && host.value === currentHost) {
         reports.value = [];
       }
     });
@@ -85,7 +88,7 @@ watch(
     currentHost.settings
       .get()
       .then((value) => {
-        if (!stale) {
+        if (!stale && !disposed) {
           settings.value = value;
         }
       })
@@ -103,7 +106,6 @@ const reportItems = computed<ReportListItem[]>(() =>
   })),
 );
 
-const memoryLimitItems = MEMORY_LIMIT_OPTIONS_MB.map((value) => `${value} MB`);
 const memoryLimitIndex = computed(() => {
   const current = settings.value?.oomMemoryLimitMB ?? 0;
   const idx = MEMORY_LIMIT_OPTIONS_MB.indexOf(current);
@@ -130,6 +132,9 @@ function fetchReport() {
   currentHost.reports
     .triggerOOMReport()
     .then(() => {
+      if (disposed) {
+        return;
+      }
       if (triggerTimer !== null) {
         clearTimeout(triggerTimer);
       }
@@ -233,7 +238,7 @@ function toggleKillConnections(value: boolean) {
               <MiuixDivider />
               <MiuixDropdownPreference
                 :title="t('Memory Limit')"
-                :items="memoryLimitItems"
+                :items="MEMORY_LIMIT_ITEMS"
                 :model-value="memoryLimitIndex"
                 @update:model-value="selectMemoryLimit"
               />

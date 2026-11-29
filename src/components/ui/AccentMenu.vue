@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, shallowRef, useTemplateRef } from "vue";
 import { MiuixColorPicker } from "miuix-vue";
 
 import {
@@ -13,7 +13,7 @@ import { useI18n, type MessageKey } from "../../app/i18n";
 import AppButton from "./AppButton.vue";
 import AppDialog from "./AppDialog.vue";
 import AppIcon from "./AppIcon.vue";
-import { useOutsideAndEscapeDismiss } from "./popover";
+import { useOutsideAndEscapeDismiss, usePopoverPosition } from "./popover";
 import styles from "./AccentMenu.module.css";
 
 const ACCENT_TITLES: Record<AccentPreset, MessageKey> = {
@@ -46,39 +46,40 @@ function cssColorToHex(color: string): string | null {
   return `#${toByte(match[1])}${toByte(match[2])}${toByte(match[3])}`;
 }
 
-const props = withDefaults(
-  defineProps<{
-    modelValue: AccentPreference;
-    openUp?: boolean;
-  }>(),
-  {
-    openUp: false,
-  },
-);
+// `openUp` is kept for API compatibility: the popup is teleported to <body> and
+// usePopoverPosition flips it above the anchor automatically when it does not fit.
+defineProps<{
+  openUp?: boolean;
+}>();
+
+const model = defineModel<AccentPreference>({ required: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [accent: AccentPreference];
   change: [accent: AccentPreference];
 }>();
 
 const { t } = useI18n();
-const open = ref(false);
-const customDialogOpen = ref(false);
-const draftColor = ref("#3482ff");
-const anchorRef = ref<HTMLDivElement | null>(null);
+const open = shallowRef(false);
+const customDialogOpen = shallowRef(false);
+const draftColor = shallowRef("#3482ff");
+const anchorRef = useTemplateRef<HTMLDivElement>("anchor");
+const menuRef = useTemplateRef<HTMLDivElement>("menu");
 
-useOutsideAndEscapeDismiss(() => [anchorRef.value], open, () => {
+function closeMenu() {
   open.value = false;
-});
+}
+
+useOutsideAndEscapeDismiss(() => [anchorRef.value, menuRef.value], open, closeMenu);
+usePopoverPosition(anchorRef, menuRef, open, closeMenu, { alignEnd: true });
 
 const customValue = computed(() =>
-  isAccentPreset(props.modelValue) ? null : props.modelValue,
+  isAccentPreset(model.value) ? null : model.value,
 );
 
 const draftHex = computed(() => cssColorToHex(draftColor.value) ?? "#3482ff");
 
 function emitAccent(accent: AccentPreference) {
-  emit("update:modelValue", accent);
+  model.value = accent;
   emit("change", accent);
 }
 
@@ -109,52 +110,57 @@ function saveCustomColor() {
 </script>
 
 <template>
-  <div ref="anchorRef" class="menu-anchor">
+  <div ref="anchor" class="menu-anchor">
     <AppButton
       class="button"
       :class="styles.trigger"
       :aria-expanded="open"
       @click="open = !open"
     >
-      <template v-if="isAccentPreset(modelValue)">
-        <span class="accent-dot" :data-accent="modelValue" />
-        {{ t(ACCENT_TITLES[modelValue]) }}
+      <template v-if="isAccentPreset(model)">
+        <span class="accent-dot" :data-accent="model" />
+        {{ t(ACCENT_TITLES[model]) }}
       </template>
       <template v-else>
-        <span class="accent-dot" :style="{ background: modelValue }" />
-        {{ modelValue.toUpperCase() }}
+        <span class="accent-dot" :style="{ background: model }" />
+        {{ model.toUpperCase() }}
       </template>
       <AppIcon :class="styles.triggerIcon" name="unfold_more" :size="13" />
     </AppButton>
 
-    <div
-      v-if="open"
-      class="menu align-right accent-menu"
-      :class="{ 'open-up': openUp }"
-    >
-      <div class="accent-picker">
-        <button
-          v-for="preset in ACCENT_PRESETS"
-          :key="preset"
-          type="button"
-          :title="t(ACCENT_TITLES[preset])"
-          :aria-label="t(ACCENT_TITLES[preset])"
-          :aria-pressed="modelValue === preset"
-          :class="{ active: modelValue === preset }"
-          :data-accent="preset"
-          @click="selectPreset(preset)"
-        />
-        <button
-          type="button"
-          class="custom"
-          :class="{ active: customValue !== null }"
-          :title="t('Custom color')"
-          :aria-label="t('Custom color')"
-          :aria-pressed="customValue !== null"
-          @click="openCustomPicker"
-        />
+    <Teleport to="body">
+      <div
+        v-if="open"
+        ref="menu"
+        class="menu popover-menu accent-menu"
+        :class="styles.accentPopover"
+        role="group"
+        :aria-label="t('Theme')"
+      >
+        <div class="accent-picker">
+          <button
+            v-for="preset in ACCENT_PRESETS"
+            :key="preset"
+            type="button"
+            :title="t(ACCENT_TITLES[preset])"
+            :aria-label="t(ACCENT_TITLES[preset])"
+            :aria-pressed="model === preset"
+            :class="{ active: model === preset }"
+            :data-accent="preset"
+            @click="selectPreset(preset)"
+          />
+          <button
+            type="button"
+            class="custom"
+            :class="{ active: customValue !== null }"
+            :title="t('Custom color')"
+            :aria-label="t('Custom color')"
+            :aria-pressed="customValue !== null"
+            @click="openCustomPicker"
+          />
+        </div>
       </div>
-    </div>
+    </Teleport>
 
     <AppDialog
       v-model="customDialogOpen"

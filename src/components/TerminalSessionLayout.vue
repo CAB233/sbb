@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch, type StyleValue } from "vue";
+import { computed, useTemplateRef, watch, type StyleValue } from "vue";
 
 import type { ModKey, Modifiers, TerminalKey } from "../lib/terminalKeys";
 import styles from "../views/TerminalView.module.css";
 import TerminalSymbolBar from "./TerminalSymbolBar.vue";
 import AppSpinner from "./ui/AppSpinner.vue";
+
+defineOptions({ inheritAttrs: false });
 
 const BANNER_URL_REGEX = /https?:\/\/[^\s]+/g;
 
@@ -31,7 +33,17 @@ function linkifyBanner(text: string): BannerSegment[] {
   return segments;
 }
 
-const props = defineProps<{
+const {
+  active,
+  wrapStyle,
+  connecting,
+  banner,
+  connectingLabel,
+  barVisible,
+  barFloating,
+  keyboardInset,
+  modifiers,
+} = defineProps<{
   active: boolean;
   wrapStyle?: StyleValue;
   connecting: boolean;
@@ -50,7 +62,7 @@ const emit = defineEmits<{
   hostEl: [el: HTMLDivElement | null];
 }>();
 
-const hostRef = ref<HTMLDivElement | null>(null);
+const hostRef = useTemplateRef<HTMLDivElement>("host");
 
 watch(
   hostRef,
@@ -61,7 +73,7 @@ watch(
 );
 
 const bannerSegments = computed(() =>
-  props.banner ? linkifyBanner(props.banner) : [],
+  banner ? linkifyBanner(banner) : [],
 );
 
 defineExpose({ hostRef });
@@ -72,7 +84,7 @@ defineExpose({ hostRef });
     :class="styles.terminalHostWrap"
     :style="[wrapStyle, !active && { display: 'none' }]"
   >
-    <div ref="hostRef" :class="styles.terminalHost" />
+    <div ref="host" :class="styles.terminalHost" />
     <div
       v-if="active && (connecting || banner)"
       :class="styles.terminalConnecting"
@@ -84,7 +96,7 @@ defineExpose({ hostRef });
         :class="styles.terminalConnectingSpinner"
       />
       <div v-if="banner" class="card" :class="styles.terminalBanner">
-        <template v-for="(segment, index) in bannerSegments" :key="index">
+        <template v-for="(segment, index) in bannerSegments" :key="`${segment.type}:${index}`">
           <a
             v-if="segment.type === 'link'"
             :href="segment.text"

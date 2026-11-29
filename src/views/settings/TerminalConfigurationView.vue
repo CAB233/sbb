@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import {
   MiuixCard,
   MiuixDropdownPreference,
@@ -8,10 +8,10 @@ import {
 } from "miuix-vue";
 
 import { useDesktopHost } from "../../app/desktop";
+import { useTerminalConfig } from "../../app/hooks";
 import { useI18n } from "../../app/i18n";
 import {
   DEFAULT_TERMINAL_FONT_SIZE,
-  loadTerminalConfig,
   saveTerminalConfig,
   type TerminalConfig,
 } from "../../lib/tailscaleSSH";
@@ -38,7 +38,7 @@ const FONT_FAMILIES = [
 
 const { t } = useI18n();
 const host = useDesktopHost();
-const config = ref<TerminalConfig>(loadTerminalConfig());
+const config = useTerminalConfig();
 
 const fontFamilyItems = computed(() => [t("Default"), ...FONT_FAMILIES]);
 const fontFamilyIndex = computed(() => {
@@ -57,9 +57,7 @@ const fontSizeIndex = computed(() => {
 });
 
 function update(patch: Partial<TerminalConfig>) {
-  const next = { ...config.value, ...patch };
-  config.value = next;
-  saveTerminalConfig(next);
+  saveTerminalConfig({ ...config.value, ...patch });
 }
 
 function onSelectFontFamily(index: number) {

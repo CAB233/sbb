@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import {
   MiuixArrowPreference,
   MiuixCard,
@@ -17,7 +17,7 @@ import {
 import { parseCustomTheme, type Scheme } from "../../lib/terminalTheme";
 import styles from "../SettingsView.module.css";
 
-const props = defineProps<{
+const { scheme, name, custom } = defineProps<{
   scheme: Scheme;
   name: string;
   custom: string;
@@ -28,26 +28,26 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const isDark = computed(() => props.scheme === "dark");
-const isCustom = computed(() => props.name === "");
-const remembered = ref(
-  props.name || (isDark.value ? DEFAULT_DARK_THEME_NAME : DEFAULT_LIGHT_THEME_NAME),
+const isDark = computed(() => scheme === "dark");
+const isCustom = computed(() => name === "");
+const remembered = shallowRef(
+  name || (scheme === "dark" ? DEFAULT_DARK_THEME_NAME : DEFAULT_LIGHT_THEME_NAME),
 );
 
 watch(
-  () => [props.scheme, props.name] as const,
-  ([scheme, name]) => {
-    if (name !== "") {
-      remembered.value = name;
+  () => [scheme, name] as const,
+  ([nextScheme, nextName]) => {
+    if (nextName !== "") {
+      remembered.value = nextName;
     } else if (!remembered.value) {
       remembered.value =
-        scheme === "dark" ? DEFAULT_DARK_THEME_NAME : DEFAULT_LIGHT_THEME_NAME;
+        nextScheme === "dark" ? DEFAULT_DARK_THEME_NAME : DEFAULT_LIGHT_THEME_NAME;
     }
   },
 );
 
 const invalid = computed(
-  () => isCustom.value && props.custom.trim() !== "" && parseCustomTheme(props.custom) === null,
+  () => isCustom.value && custom.trim() !== "" && parseCustomTheme(custom) === null,
 );
 
 function setName(value: string) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, shallowRef } from "vue";
 
 import { useDesktopProfiles, type DesktopHost } from "../../app/desktop";
 import { showError } from "../../app/errorStore";
@@ -15,37 +15,47 @@ import ProfileQRDialog from "./ProfileQRDialog.vue";
 import ShareMenuItems from "./ShareMenuItems.vue";
 import styles from "../ProfileViews.module.css";
 
-const props = defineProps<{
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
 const { t } = useI18n();
-const profilesState = useDesktopProfiles(() => props.host);
+const profilesState = useDesktopProfiles(() => host);
 
 const profiles = computed(() => profilesState.value.profiles);
 const selected = computed(
   () => profiles.value.find((profile) => profile.id === profilesState.value.selectedId) ?? null,
 );
 
-const picking = ref(false);
-const creating = ref(false);
-const editing = ref(false);
-const showingQR = ref(false);
-const showingQRS = ref(false);
-const updating = ref(false);
+const picking = shallowRef(false);
+const creating = shallowRef(false);
+const editing = shallowRef(false);
+const showingQR = shallowRef(false);
+const showingQRS = shallowRef(false);
+const updating = shallowRef(false);
 const importRequest = shallowRef<ProfileImportRequest | null>(null);
-const importing = ref(false);
+const importing = shallowRef(false);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 function importFromFile() {
-  props.host.profiles
+  const currentHost = host;
+  currentHost.profiles
     .pickImportFile()
     .then((request) => {
-      if (request !== null) {
+      if (!unmounted && host === currentHost && request !== null) {
         importRequest.value = request;
         importing.value = true;
       }
     })
-    .catch(showError);
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    });
 }
 
 function updateRemote() {
@@ -53,12 +63,19 @@ function updateRemote() {
   if (current === null) {
     return;
   }
+  const currentHost = host;
   updating.value = true;
-  props.host.profiles
+  currentHost.profiles
     .updateRemote(current.id)
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      updating.value = false;
+      if (!unmounted && host === currentHost) {
+        updating.value = false;
+      }
     });
 }
 </script>

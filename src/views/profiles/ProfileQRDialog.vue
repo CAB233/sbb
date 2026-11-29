@@ -5,29 +5,24 @@ import type { DesktopProfile } from "../../app/desktop";
 import { useI18n } from "../../app/i18n";
 import { AppButton, AppDialog, QRCode } from "../../components/ui";
 
-const props = withDefaults(
-  defineProps<{
-    profile: DesktopProfile | null;
-    modelValue?: boolean;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+const { profile } = defineProps<{
+  profile: DesktopProfile | null;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
 const { t } = useI18n();
-const displayProfile = shallowRef<DesktopProfile | null>(props.profile);
+const displayProfile = shallowRef<DesktopProfile | null>(profile);
 
 watch(
-  () => [props.modelValue, props.profile] as const,
-  ([open, profile]) => {
-    if (profile !== null && (open || displayProfile.value === null)) {
-      displayProfile.value = profile;
+  () => [model.value, profile] as const,
+  ([open, nextProfile]) => {
+    if (nextProfile !== null && (open || displayProfile.value === null)) {
+      displayProfile.value = nextProfile;
     }
   },
   { immediate: true },
@@ -41,10 +36,10 @@ const importLink = computed(() => {
   return `sing-box://import-remote-profile?url=${encodeURIComponent(current.remoteUrl)}#${encodeURIComponent(current.name)}`;
 });
 
-const isOpen = computed(() => props.modelValue && props.profile !== null);
+const isOpen = computed(() => model.value && profile !== null);
 
 function closeDialog() {
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 

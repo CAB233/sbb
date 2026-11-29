@@ -1,7 +1,7 @@
 import {
   computed,
   onScopeDispose,
-  ref,
+  shallowRef,
   toValue,
   watch,
   type ComputedRef,
@@ -456,7 +456,7 @@ export function useUsbipProvider(
   const status = webusbStatus();
   const { t } = useI18n();
   let session: UsbipProviderSession | null = null;
-  const revision = ref(0);
+  const revision = shallowRef(0);
 
   const bump = () => {
     revision.value += 1;

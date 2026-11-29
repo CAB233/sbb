@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import { MiuixCard, MiuixSmallTitle, MiuixSwitchPreference } from "miuix-vue";
 
 import { useStream } from "../../api/stream";
@@ -26,10 +26,15 @@ const started = computed(
   () => serviceStatus.value.data.status?.status === ServiceStatus_Type.STARTED,
 );
 
-const reports = ref<DesktopOOMReport[] | null>(null);
-const settings = ref<DesktopSettingsState | null>(null);
+const reports = shallowRef<DesktopOOMReport[] | null>(null);
+const settings = shallowRef<DesktopSettingsState | null>(null);
 
 let loadToken = 0;
+let disposed = false;
+
+onBeforeUnmount(() => {
+  disposed = true;
+});
 
 function reload() {
   const currentHost = host.value;
@@ -41,13 +46,13 @@ function reload() {
   currentHost.reports.power
     .list()
     .then((list) => {
-      if (token === loadToken && host.value === currentHost) {
+      if (!disposed && token === loadToken && host.value === currentHost) {
         reports.value = list;
       }
     })
     .catch((error: unknown) => {
       showError(error);
-      if (token === loadToken && host.value === currentHost) {
+      if (!disposed && token === loadToken && host.value === currentHost) {
         reports.value = [];
       }
     });
@@ -69,7 +74,7 @@ watch(
     currentHost.settings
       .get()
       .then((value) => {
-        if (!stale) {
+        if (!stale && !disposed) {
           settings.value = value;
         }
       })

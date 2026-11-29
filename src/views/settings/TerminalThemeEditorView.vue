@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 
+import { useTerminalConfig } from "../../app/hooks";
 import { useI18n } from "../../app/i18n";
-import { loadTerminalConfig, saveTerminalConfig } from "../../lib/tailscaleSSH";
+import { saveTerminalConfig } from "../../lib/tailscaleSSH";
 import { parseCustomTheme, type Scheme } from "../../lib/terminalTheme";
 import styles from "../SettingsView.module.css";
 import SettingsPageHeader from "./SettingsPageHeader.vue";
@@ -14,20 +15,24 @@ const CUSTOM_THEME_PLACEHOLDER = `{
   "selectionBackground": "#264f78"
 }`;
 
-const props = defineProps<{
+const { scheme } = defineProps<{
   scheme: Scheme;
 }>();
 
 const { t } = useI18n();
-const isDark = computed(() => props.scheme === "dark");
+const config = useTerminalConfig();
+const isDark = computed(() => scheme === "dark");
 
-const value = ref("");
+const value = shallowRef("");
 
 watch(
-  () => props.scheme,
-  (scheme) => {
-    const config = loadTerminalConfig();
-    value.value = scheme === "dark" ? config.darkThemeCustom : config.lightThemeCustom;
+  [() => scheme, config],
+  ([nextScheme, currentConfig]) => {
+    const stored =
+      nextScheme === "dark" ? currentConfig.darkThemeCustom : currentConfig.lightThemeCustom;
+    if (stored !== value.value) {
+      value.value = stored;
+    }
   },
   { immediate: true },
 );
@@ -39,9 +44,10 @@ const invalid = computed(
 function onInput(event: Event) {
   const next = (event.target as HTMLTextAreaElement).value;
   value.value = next;
-  const latest = loadTerminalConfig();
   saveTerminalConfig(
-    isDark.value ? { ...latest, darkThemeCustom: next } : { ...latest, lightThemeCustom: next },
+    isDark.value
+      ? { ...config.value, darkThemeCustom: next }
+      : { ...config.value, lightThemeCustom: next },
   );
 }
 </script>

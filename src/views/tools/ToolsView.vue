@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watchEffect, type ShallowRef } from "vue";
+import { computed, shallowRef, watchEffect } from "vue";
 import { MiuixArrowPreference, MiuixCard, MiuixDivider, MiuixSmallTitle } from "miuix-vue";
 
-import type {
-  OpenConnectData,
-  OpenVPNData,
-  TailscaleData,
-  UsbipData,
-} from "../../api/daemon";
-import { useStream, type StreamSnapshot, type StreamStore } from "../../api/stream";
+import { useStream } from "../../api/stream";
 import { useSupportsCapability } from "../../app/capabilities";
 import { navigate, useApi } from "../../app/context";
 import { useLocalDesktopHost } from "../../app/desktop";
@@ -34,27 +28,6 @@ import styles from "../TailscaleView.module.css";
 import SSHPromptDialog from "./SSHPromptDialog.vue";
 import TerminalOverlay from "./TerminalOverlay.vue";
 
-function useConditionalStream<T>(
-  enabled: () => boolean,
-  getStore: () => StreamStore<T>,
-  fallback: () => T,
-): Readonly<ShallowRef<StreamSnapshot<T>>> {
-  const snapshot = shallowRef<StreamSnapshot<T>>({ phase: "connecting", data: fallback() });
-  watchEffect((onCleanup) => {
-    if (!enabled()) {
-      snapshot.value = { phase: "connecting", data: fallback() };
-      return;
-    }
-    const store = getStore();
-    snapshot.value = store.getSnapshot();
-    const unsubscribe = store.subscribe(() => {
-      snapshot.value = store.getSnapshot();
-    });
-    onCleanup(unsubscribe);
-  });
-  return snapshot;
-}
-
 const api = useApi();
 const { t } = useI18n();
 const localHost = useLocalDesktopHost();
@@ -67,32 +40,41 @@ const supportsVPN = useSupportsCapability("openVpnAndOpenConnect");
 const supportsUsbip = useSupportsCapability("usbip");
 const supportsTaildrop = useSupportsCapability("taildrop");
 
-const tailscale = useConditionalStream<TailscaleData>(
-  () => started.value,
-  () => api.value.tailscale,
-  () => ({ endpoints: [], loaded: false }),
-);
+const vpnEnabled = computed(() => started.value && supportsVPN.value);
+const usbipEnabled = computed(() => started.value && supportsUsbip.value);
 
-const openConnect = useConditionalStream<OpenConnectData>(
-  () => started.value && supportsVPN.value,
-  () => api.value.openConnect,
-  () => ({ endpoints: [], loaded: false }),
-);
+const tailscale = useStream(() => api.value.tailscale, {
+  enabled: started,
+  fallback: () => ({ endpoints: [], loaded: false }),
+});
 
-const openVPN = useConditionalStream<OpenVPNData>(
-  () => started.value && supportsVPN.value,
-  () => api.value.openVPN,
-  () => ({ endpoints: [], loaded: false }),
-);
+const openConnect = useStream(() => api.value.openConnect, {
+  enabled: vpnEnabled,
+  fallback: () => ({ endpoints: [], loaded: false }),
+});
 
-const usbip = useConditionalStream<UsbipData>(
-  () => started.value && supportsUsbip.value,
-  () => api.value.usbip,
-  () => ({ servers: [], loaded: false }),
-);
+const openVPN = useStream(() => api.value.openVPN, {
+  enabled: vpnEnabled,
+  fallback: () => ({ endpoints: [], loaded: false }),
+});
+
+const usbip = useStream(() => api.value.usbip, {
+  enabled: usbipEnabled,
+  fallback: () => ({ servers: [], loaded: false }),
+});
 
 const failedSends = useTaildropSendFailures(api);
-const ssh = useTailscaleSSH();
+const {
+  promptOpen: sshPromptOpen,
+  promptPeer: sshPromptPeer,
+  mobileSession: sshMobileSession,
+  activeTag: sshActiveTag,
+  connect: connectSsh,
+  setPromptOpen: setSshPromptOpen,
+  cancelPrompt: cancelSshPrompt,
+  confirmPrompt: confirmSshPrompt,
+  closeMobileSession: closeSshMobileSession,
+} = useTailscaleSSH();
 
 interface EndpointRowItem {
   key: string;
@@ -154,7 +136,7 @@ const endpointItems = computed<EndpointRowItem[]>(() => {
 });
 
 const usbipServers = computed(() =>
-  started.value && supportsUsbip.value && usbip.value.data.loaded ? usbip.value.data.servers : [],
+  usbipEnabled.value && usbip.value.data.loaded ? usbip.value.data.servers : [],
 );
 
 function hasFailedSend(endpointTag: string): boolean {
@@ -166,7 +148,11 @@ function unreadFileCount(endpoint: TailscaleEndpointStatus): number {
 }
 
 // Tailscale SSH context menu
-const contextMenu = useContextMenu();
+const {
+  point: contextMenuPoint,
+  close: closeContextMenu,
+  triggerAttrs: contextMenuTriggerAttrs,
+} = useContextMenu();
 const contextEndpoint = shallowRef<TailscaleEndpointStatus | null>(null);
 const contextSshPeers = computed(() =>
   contextEndpoint.value ? allPeers(contextEndpoint.value).filter(peerSSHAvailable) : [],
@@ -177,7 +163,7 @@ function onEndpointContextMenu(item: EndpointRowItem, event: MouseEvent) {
     return;
   }
   contextEndpoint.value = item.endpoint;
-  contextMenu.triggerAttrs.onContextmenu(event);
+  contextMenuTriggerAttrs.onContextmenu(event);
 }
 
 function onEndpointPointerDown(item: EndpointRowItem, event: PointerEvent) {
@@ -185,13 +171,13 @@ function onEndpointPointerDown(item: EndpointRowItem, event: PointerEvent) {
     return;
   }
   contextEndpoint.value = item.endpoint;
-  contextMenu.triggerAttrs.onPointerdown(event);
+  contextMenuTriggerAttrs.onPointerdown(event);
 }
 
 // Debug report unread counts
-const crashUnreadCount = ref(0);
-const oomUnreadCount = ref(0);
-const powerUnreadCount = ref(0);
+const crashUnreadCount = shallowRef(0);
+const oomUnreadCount = shallowRef(0);
+const powerUnreadCount = shallowRef(0);
 
 watchEffect((onCleanup) => {
   const host = localHost.value;
@@ -247,10 +233,10 @@ watchEffect((onCleanup) => {
               @click="navigate(item.path)"
               @contextmenu="onEndpointContextMenu(item, $event)"
               @pointerdown="onEndpointPointerDown(item, $event)"
-              @pointermove="contextMenu.triggerAttrs.onPointermove"
-              @pointerup="contextMenu.triggerAttrs.onPointerup"
-              @pointercancel="contextMenu.triggerAttrs.onPointercancel"
-              @click.capture="contextMenu.triggerAttrs.onClickCapture"
+              @pointermove="contextMenuTriggerAttrs.onPointermove"
+              @pointerup="contextMenuTriggerAttrs.onPointerup"
+              @pointercancel="contextMenuTriggerAttrs.onPointercancel"
+              @click.capture="contextMenuTriggerAttrs.onClickCapture"
             >
               <template #start>
                 <AppIcon :name="item.icon" :size="18" :class="styles.statusIcon" />
@@ -346,11 +332,11 @@ watchEffect((onCleanup) => {
       </section>
     </div>
 
-    <ContextMenuPopover v-model:point="contextMenu.point.value">
+    <ContextMenuPopover :point="contextMenuPoint" @close="closeContextMenu">
       <template v-if="contextEndpoint && contextSshPeers.length === 1">
         <AppMenuItem
           icon="terminal"
-          @select="ssh.connect(contextSshPeers[0], contextEndpoint.endpointTag)"
+          @select="connectSsh(contextSshPeers[0], contextEndpoint.endpointTag)"
         >
           {{ t("Connect via SSH") }}
         </AppMenuItem>
@@ -360,7 +346,7 @@ watchEffect((onCleanup) => {
         <AppMenuItem
           v-for="peer in contextSshPeers"
           :key="peer.stableID"
-          @select="ssh.connect(peer, contextEndpoint.endpointTag)"
+          @select="connectSsh(peer, contextEndpoint.endpointTag)"
         >
           {{ peerDisplayName(peer) }}
         </AppMenuItem>
@@ -368,17 +354,18 @@ watchEffect((onCleanup) => {
     </ContextMenuPopover>
 
     <SSHPromptDialog
-      v-model="ssh.promptOpen.value"
-      :peer="ssh.promptPeer.value"
-      @cancel="ssh.cancelPrompt"
-      @connect="ssh.confirmPrompt"
+      :model-value="sshPromptOpen"
+      :peer="sshPromptPeer"
+      @update:model-value="setSshPromptOpen"
+      @cancel="cancelSshPrompt"
+      @connect="confirmSshPrompt"
     />
 
     <TerminalOverlay
-      v-if="ssh.mobileSession.value"
-      :tag="ssh.activeTag.value"
-      :initial-session="ssh.mobileSession.value"
-      @close="ssh.closeMobileSession"
+      v-if="sshMobileSession"
+      :tag="sshActiveTag"
+      :initial-session="sshMobileSession"
+      @close="closeSshMobileSession"
     />
   </div>
 </template>

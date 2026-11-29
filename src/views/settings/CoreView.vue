@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import {
   MiuixBasicComponent,
   MiuixCard,
@@ -34,15 +34,32 @@ const host = useLocalDesktopHost();
 const api = useApi();
 const serviceStatus = useStream(() => api.value.serviceStatus);
 
-const coreVersion = ref<string | null>(null);
-const securitySettings = ref<{ available: boolean; insecureModeEnabled: boolean } | null>(null);
-const savingInsecureMode = ref(false);
-const dataSize = ref<number | "unavailable" | null>(null);
-const disableWarnings = ref(loadDisableDeprecatedWarnings());
-const confirming = ref(false);
-const busy = ref(false);
+const coreVersion = shallowRef<string | null>(null);
+const securitySettings = shallowRef<{ available: boolean; insecureModeEnabled: boolean } | null>(
+  null,
+);
+const savingInsecureMode = shallowRef(false);
+const dataSize = shallowRef<number | "unavailable" | null>(null);
+const disableWarnings = shallowRef(loadDisableDeprecatedWarnings());
+const confirming = shallowRef(false);
+const busy = shallowRef(false);
 
-const copyMenu = useContextMenu();
+const {
+  point: copyPoint,
+  close: closeCopyMenu,
+  triggerAttrs: copyTriggerAttrs,
+} = useContextMenu();
+
+let unmounted = false;
+let hostEpoch = 0;
+let infoEpoch = 0;
+let securityEpoch = 0;
+let sizeEpoch = 0;
+
+onBeforeUnmount(() => {
+  unmounted = true;
+  hostEpoch += 1;
+});
 
 const running = computed(() => {
   const status = serviceStatus.value.data.status?.status;
@@ -54,15 +71,21 @@ function loadInfo() {
   if (currentHost === null) {
     return;
   }
+  const requestId = ++infoEpoch;
+  const epoch = hostEpoch;
   coreVersion.value = null;
   currentHost.core
     .info()
     .then((value) => {
-      if (host.value === currentHost) {
+      if (!unmounted && epoch === hostEpoch && requestId === infoEpoch && host.value === currentHost) {
         coreVersion.value = value.version;
       }
     })
-    .catch(showError);
+    .catch((error: unknown) => {
+      if (!unmounted && epoch === hostEpoch && requestId === infoEpoch && host.value === currentHost) {
+        showError(error);
+      }
+    });
 }
 
 function refreshSecuritySettings() {
@@ -70,8 +93,15 @@ function refreshSecuritySettings() {
   if (currentHost === null) {
     return Promise.resolve();
   }
+  const requestId = ++securityEpoch;
+  const epoch = hostEpoch;
   return currentHost.core.securitySettings().then((value) => {
-    if (host.value === currentHost) {
+    if (
+      !unmounted &&
+      epoch === hostEpoch &&
+      requestId === securityEpoch &&
+      host.value === currentHost
+    ) {
       securitySettings.value = value;
     }
   });
@@ -82,16 +112,18 @@ function refreshSize() {
   if (currentHost === null) {
     return;
   }
+  const requestId = ++sizeEpoch;
+  const epoch = hostEpoch;
   dataSize.value = null;
   currentHost.core
     .workingDirectory()
     .then((value) => {
-      if (host.value === currentHost) {
+      if (!unmounted && epoch === hostEpoch && requestId === sizeEpoch && host.value === currentHost) {
         dataSize.value = value.size;
       }
     })
     .catch(() => {
-      if (host.value === currentHost) {
+      if (!unmounted && epoch === hostEpoch && requestId === sizeEpoch && host.value === currentHost) {
         dataSize.value = "unavailable";
       }
     });
@@ -100,14 +132,26 @@ function refreshSize() {
 watch(
   host,
   (currentHost) => {
+    hostEpoch += 1;
+    infoEpoch += 1;
+    securityEpoch += 1;
+    sizeEpoch += 1;
     coreVersion.value = null;
     securitySettings.value = null;
     dataSize.value = null;
+    savingInsecureMode.value = false;
+    busy.value = false;
+    confirming.value = false;
     if (currentHost === null) {
       return;
     }
+    const epoch = hostEpoch;
     loadInfo();
-    refreshSecuritySettings().catch(showError);
+    refreshSecuritySettings().catch((error: unknown) => {
+      if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+        showError(error);
+      }
+    });
     refreshSize();
   },
   { immediate: true },
@@ -122,17 +166,32 @@ function toggleInsecureMode(enabled: boolean) {
   if (currentHost === null || securitySettings.value === null) {
     return;
   }
+  const epoch = hostEpoch;
   securitySettings.value = { ...securitySettings.value, insecureModeEnabled: enabled };
   savingInsecureMode.value = true;
   currentHost.core
     .setInsecureModeEnabled(enabled)
-    .then(refreshSecuritySettings)
-    .catch((error) => {
+    .then(() => {
+      if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+        return refreshSecuritySettings();
+      }
+      return undefined;
+    })
+    .catch((error: unknown) => {
+      if (unmounted || epoch !== hostEpoch || host.value !== currentHost) {
+        return undefined;
+      }
       showError(error);
-      return refreshSecuritySettings().catch(showError);
+      return refreshSecuritySettings().catch((refreshError: unknown) => {
+        if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+          showError(refreshError);
+        }
+      });
     })
     .finally(() => {
-      savingInsecureMode.value = false;
+      if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+        savingInsecureMode.value = false;
+      }
     });
 }
 
@@ -146,17 +205,26 @@ function destroy() {
   if (currentHost === null) {
     return;
   }
+  const epoch = hostEpoch;
   busy.value = true;
   currentHost.core
     .destroyWorkingDirectory()
     .then(() => {
-      confirming.value = false;
-      loadInfo();
-      refreshSize();
+      if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+        confirming.value = false;
+        loadInfo();
+        refreshSize();
+      }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      busy.value = false;
+      if (!unmounted && epoch === hostEpoch && host.value === currentHost) {
+        busy.value = false;
+      }
     });
 }
 
@@ -185,7 +253,7 @@ function closeConfirmDialog() {
 
       <template v-else>
         <MiuixCard :class="styles.groupCard">
-          <MiuixBasicComponent :title="t('Version')" v-bind="copyMenu.triggerAttrs">
+          <MiuixBasicComponent :title="t('Version')" v-bind="copyTriggerAttrs">
             <template #end>
               <span :class="styles.rowDetail">{{ coreVersion }}</span>
             </template>
@@ -246,7 +314,7 @@ function closeConfirmDialog() {
       </template>
     </div>
 
-    <ContextMenuPopover v-model:point="copyMenu.point.value">
+    <ContextMenuPopover :point="copyPoint" @close="closeCopyMenu">
       <AppMenuItem icon="content_copy" @select="copyVersion">
         {{ t("Copy") }}
       </AppMenuItem>

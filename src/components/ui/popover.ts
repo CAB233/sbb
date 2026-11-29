@@ -1,4 +1,4 @@
-import { nextTick, watch, onBeforeUnmount, type Ref } from "vue";
+import { nextTick, toValue, watch, type MaybeRefOrGetter } from "vue";
 
 import { pushEscapeHandler } from "./overlay";
 
@@ -11,20 +11,12 @@ export function clampToViewport(position: number, size: number, viewport: number
 
 export function useOutsideAndEscapeDismiss(
   elements: () => (HTMLElement | null | undefined)[],
-  open: Ref<boolean>,
+  open: MaybeRefOrGetter<boolean>,
   onDismiss: () => void,
-) {
-  let cleanup: (() => void) | null = null;
-
-  const stop = () => {
-    cleanup?.();
-    cleanup = null;
-  };
-
+): void {
   watch(
-    open,
-    (isOpen) => {
-      stop();
+    () => toValue(open),
+    (isOpen, _prev, onCleanup) => {
       if (!isOpen) {
         return;
       }
@@ -40,50 +32,44 @@ export function useOutsideAndEscapeDismiss(
         }
       };
       window.addEventListener("pointerdown", onPointerDown);
-      cleanup = () => {
+      onCleanup(() => {
         removeEscape();
         window.removeEventListener("pointerdown", onPointerDown);
-      };
+      });
     },
     { immediate: true },
   );
-
-  onBeforeUnmount(stop);
 }
 
 export interface PopoverPositionOptions {
-  alignEnd?: boolean;
-  width?: "anchor" | "min-anchor";
+  alignEnd?: MaybeRefOrGetter<boolean>;
+  width?: MaybeRefOrGetter<"anchor" | "min-anchor" | undefined>;
 }
 
 export function usePopoverPosition(
-  anchorRef: Ref<HTMLElement | null>,
-  menuRef: Ref<HTMLElement | null>,
-  open: Ref<boolean>,
+  anchorRef: MaybeRefOrGetter<HTMLElement | null>,
+  menuRef: MaybeRefOrGetter<HTMLElement | null>,
+  open: MaybeRefOrGetter<boolean>,
   onDismiss: () => void,
   options?: PopoverPositionOptions,
-) {
-  const alignEnd = options?.alignEnd === true;
-  const width = options?.width;
-  let cleanup: (() => void) | null = null;
-
-  const stop = () => {
-    cleanup?.();
-    cleanup = null;
-  };
-
+): void {
   const position = () => {
-    const anchor = anchorRef.value;
-    const menu = menuRef.value;
+    const anchor = toValue(anchorRef);
+    const menu = toValue(menuRef);
     if (!anchor || !menu) {
       return;
     }
+    const alignEnd = toValue(options?.alignEnd) === true;
+    const width = toValue(options?.width);
     const anchorRect = anchor.getBoundingClientRect();
     if (width === "anchor") {
       menu.style.width = `${anchorRect.width}px`;
       menu.style.minWidth = `${anchorRect.width}px`;
     } else if (width === "min-anchor") {
       menu.style.minWidth = `${anchorRect.width}px`;
+    } else {
+      menu.style.width = "";
+      menu.style.minWidth = "";
     }
     const menuRect = menu.getBoundingClientRect();
     const rightToLeft = getComputedStyle(anchor).direction === "rtl";
@@ -105,20 +91,26 @@ export function usePopoverPosition(
   };
 
   watch(
-    open,
-    async (isOpen) => {
-      stop();
+    () => [toValue(open), toValue(options?.alignEnd), toValue(options?.width)] as const,
+    async ([isOpen], _prev, onCleanup) => {
+      let cancelled = false;
+      let removeListeners: (() => void) | null = null;
+      onCleanup(() => {
+        cancelled = true;
+        removeListeners?.();
+        removeListeners = null;
+      });
       if (!isOpen) {
         return;
       }
       await nextTick();
-      if (!open.value) {
+      if (cancelled || !toValue(open)) {
         return;
       }
       position();
       const onScroll = (event: Event) => {
-        const anchor = anchorRef.value;
-        const menu = menuRef.value;
+        const anchor = toValue(anchorRef);
+        const menu = toValue(menuRef);
         if (!anchor || !menu) {
           return;
         }
@@ -133,13 +125,11 @@ export function usePopoverPosition(
       const onResize = () => position();
       window.addEventListener("scroll", onScroll, true);
       window.addEventListener("resize", onResize);
-      cleanup = () => {
+      removeListeners = () => {
         window.removeEventListener("scroll", onScroll, true);
         window.removeEventListener("resize", onResize);
       };
     },
     { immediate: true },
   );
-
-  onBeforeUnmount(stop);
 }

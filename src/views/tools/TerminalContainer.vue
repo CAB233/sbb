@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 
 import { useStream } from "../../api/stream";
 import { useApi } from "../../app/context";
@@ -28,6 +28,8 @@ import {
 import styles from "../TerminalView.module.css";
 import TerminalSession from "./TerminalSession.vue";
 
+defineOptions({ inheritAttrs: false });
+
 interface ManagedSession {
   id: number;
   options: SSHSessionOptions;
@@ -40,19 +42,19 @@ function sessionDisplayTitle(session: ManagedSession): string {
   return remote !== "" ? remote : `${session.options.username}@${session.options.peerName}`;
 }
 
-const props = withDefaults(
-  defineProps<{
-    tag: string;
-    initialSession: SSHSessionOptions;
-    closable?: boolean;
-    setWindowTitle?: boolean;
-    peerId?: string;
-  }>(),
-  {
-    closable: false,
-    setWindowTitle: false,
-  },
-);
+const {
+  tag,
+  initialSession,
+  closable = false,
+  setWindowTitle = false,
+  peerId,
+} = defineProps<{
+  tag: string;
+  initialSession: SSHSessionOptions;
+  closable?: boolean;
+  setWindowTitle?: boolean;
+  peerId?: string;
+}>();
 
 const emit = defineEmits<{
   close: [];
@@ -64,10 +66,10 @@ const { t } = useI18n();
 const tailscale = useStream(() => api.value.tailscale);
 
 let nextId = 1;
-const sessions = ref<ManagedSession[]>([
-  { id: 1, options: props.initialSession, title: "", statusLine: null },
+const sessions = shallowRef<ManagedSession[]>([
+  { id: 1, options: initialSession, title: "", statusLine: null },
 ]);
-const activeID = ref(1);
+const activeID = shallowRef(1);
 const pendingTimers = new Set<number>();
 
 onBeforeUnmount(() => {
@@ -81,7 +83,7 @@ const active = computed(() => sessions.value.find((session) => session.id === ac
 const activeTitle = computed(() => (active.value ? sessionDisplayTitle(active.value) : "SSH"));
 
 watch(
-  () => [props.setWindowTitle, activeTitle.value] as const,
+  () => [setWindowTitle, activeTitle.value] as const,
   ([shouldSet, title]) => {
     if (shouldSet) {
       document.title = title;
@@ -96,9 +98,9 @@ watch(
     if (count > 0) {
       return;
     }
-    if (props.closable) {
+    if (closable) {
       emit("close");
-    } else if (desktop.value && props.setWindowTitle) {
+    } else if (desktop.value && setWindowTitle) {
       desktop.value.terminal.closeWindow();
     } else {
       window.close();
@@ -119,7 +121,7 @@ function updateSession(id: number, patch: Partial<ManagedSession>) {
 }
 
 const endpoint = computed(() =>
-  tailscale.value.data.endpoints.find((entry) => entry.endpointTag === props.tag),
+  tailscale.value.data.endpoints.find((entry) => entry.endpointTag === tag),
 );
 
 const rememberedPeers = computed(() => {
@@ -147,7 +149,7 @@ function openRememberedPeer(stableID: string) {
   const peerPrefs = loadSSHPrefs()[peer.stableID];
   addSession(
     buildSSHSession(
-      props.tag,
+      tag,
       peer,
       peerPrefs?.username ?? SSH_DEFAULT_USERNAME,
       peerPrefs?.terminalType ?? SSH_DEFAULT_TERMINAL_TYPE,
@@ -155,11 +157,11 @@ function openRememberedPeer(stableID: string) {
   );
 }
 
-const standalone = computed(() => props.setWindowTitle === true);
+const standalone = computed(() => setWindowTitle === true);
 const windowChrome = computed(() => desktop.value !== null && standalone.value);
 
 function openSessionWindow(stableID: string, username: string, terminalType: string) {
-  const path = sshSessionPath(props.tag, stableID, username, terminalType);
+  const path = sshSessionPath(tag, stableID, username, terminalType);
   if (desktop.value) {
     desktop.value.terminal.openWindow(path);
     return;

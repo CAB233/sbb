@@ -2,7 +2,6 @@ import {
   computed,
   inject,
   provide,
-  ref,
   toValue,
   type ComputedRef,
   type InjectionKey,
@@ -17,8 +16,8 @@ export interface ToolbarSlots {
 export const ToolbarSlotsKey: InjectionKey<ToolbarSlots> = Symbol("toolbarSlots");
 
 const EMPTY_SLOTS: ToolbarSlots = {
-  lead: computed(() => ref<HTMLElement | null>(null).value),
-  end: computed(() => ref<HTMLElement | null>(null).value),
+  lead: computed(() => null),
+  end: computed(() => null),
 };
 
 export function provideToolbarSlots(

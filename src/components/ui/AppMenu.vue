@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, shallowRef, useTemplateRef } from "vue";
 
 import { useI18n } from "../../app/i18n";
 import type { IconName } from "../iconPaths";
@@ -8,24 +8,27 @@ import AppIconButton from "./AppIconButton.vue";
 import { useOutsideAndEscapeDismiss, usePopoverPosition } from "./popover";
 import { provideMenuClose, provideSubMenuGroup } from "./subMenuGroup";
 
-const props = withDefaults(
-  defineProps<{
-    icon?: IconName;
-    title?: string;
-    align?: "end" | "start";
-    disabled?: boolean;
-  }>(),
-  {
-    icon: "more_vert",
-    align: "end",
-    disabled: false,
-  },
-);
+const {
+  icon = "more_vert",
+  title,
+  align = "end",
+  disabled = false,
+} = defineProps<{
+  icon?: IconName;
+  title?: string;
+  align?: "end" | "start";
+  disabled?: boolean;
+}>();
+
+defineSlots<{
+  trigger?: (props: { open: boolean; toggle: () => void }) => unknown;
+  default?: (props: { close: () => void }) => unknown;
+}>();
 
 const { t } = useI18n();
-const open = ref(false);
-const anchorRef = ref<HTMLDivElement | null>(null);
-const menuRef = ref<HTMLDivElement | null>(null);
+const open = shallowRef(false);
+const anchorRef = useTemplateRef<HTMLDivElement>("anchor");
+const menuRef = useTemplateRef<HTMLDivElement>("menu");
 
 const subMenuGroup = provideSubMenuGroup();
 
@@ -35,7 +38,7 @@ function close() {
 }
 
 function toggle() {
-  if (props.disabled) {
+  if (disabled) {
     return;
   }
   if (open.value) {
@@ -47,11 +50,11 @@ function toggle() {
 
 provideMenuClose(close);
 
-const triggerTitle = computed(() => props.title ?? t("Others"));
+const triggerTitle = computed(() => title ?? t("Others"));
 
 useOutsideAndEscapeDismiss(() => [anchorRef.value, menuRef.value], open, close);
 usePopoverPosition(anchorRef, menuRef, open, close, {
-  alignEnd: props.align === "end",
+  alignEnd: () => align === "end",
 });
 
 function onMenuKeyUp(event: KeyboardEvent) {
@@ -62,7 +65,7 @@ function onMenuKeyUp(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="anchorRef" class="menu-anchor">
+  <div ref="anchor" class="menu-anchor">
     <slot name="trigger" :open="open" :toggle="toggle">
       <AppIconButton
         :active="open"
@@ -79,7 +82,7 @@ function onMenuKeyUp(event: KeyboardEvent) {
     <Teleport to="body">
       <div
         v-if="open"
-        ref="menuRef"
+        ref="menu"
         class="menu popover-menu"
         role="menu"
         @keyup="onMenuKeyUp"

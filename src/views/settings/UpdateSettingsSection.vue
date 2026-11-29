@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, shallowRef } from "vue";
 import {
   MiuixArrowPreference,
   MiuixBasicComponent,
@@ -16,65 +16,80 @@ import { AppButton, AppDialog, AppField, AppSpinner, SecretInput } from "../../c
 import styles from "../SettingsView.module.css";
 import { openUpdateDialog, useUpdatesState } from "../UpdateViews";
 
-const props = defineProps<{
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
 const { t } = useI18n();
-const updates = useUpdatesState(() => props.host);
+const updates = useUpdatesState(() => host);
 
-const noUpdatesVisible = ref(false);
-const githubTokenVisible = ref(false);
-const githubToken = ref("");
-const githubTokenLoading = ref(false);
-const githubTokenSaving = ref(false);
+const noUpdatesVisible = shallowRef(false);
+const githubTokenVisible = shallowRef(false);
+const githubToken = shallowRef("");
+const githubTokenLoading = shallowRef(false);
+const githubTokenSaving = shallowRef(false);
 let tokenRequestId = 0;
+let unmounted = false;
+
+onBeforeUnmount(() => {
+  unmounted = true;
+  tokenRequestId += 1;
+});
 
 const trackItems = computed(() => [t("Stable"), t("Beta")]);
 const githubTokenBusy = computed(() => githubTokenLoading.value || githubTokenSaving.value);
 
 function onSelectTrack(index: number) {
   const track = index === 1 ? "beta" : "stable";
-  void props.host.updates.setTrack(track).catch(showError);
+  void host.updates.setTrack(track).catch(showError);
 }
 
 function onToggleAutoCheck(enabled: boolean) {
-  void props.host.updates.setCheckUpdateEnabled(enabled).catch(showError);
+  void host.updates.setCheckUpdateEnabled(enabled).catch(showError);
 }
 
 function checkNow() {
-  props.host.updates
+  const currentHost = host;
+  currentHost.updates
     .check()
     .then((info) => {
+      if (unmounted || host !== currentHost) {
+        return;
+      }
       if (info !== null) {
         openUpdateDialog();
       } else {
         noUpdatesVisible.value = true;
       }
     })
-    .catch(showError);
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    });
 }
 
 function editGitHubToken() {
   const requestId = ++tokenRequestId;
+  const currentHost = host;
   githubToken.value = "";
   githubTokenVisible.value = true;
   githubTokenLoading.value = true;
-  props.host.updates
+  currentHost.updates
     .getGitHubToken()
     .then((value) => {
-      if (requestId === tokenRequestId && githubTokenVisible.value) {
+      if (!unmounted && host === currentHost && requestId === tokenRequestId && githubTokenVisible.value) {
         githubToken.value = value;
       }
     })
-    .catch((error) => {
-      if (requestId === tokenRequestId) {
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost && requestId === tokenRequestId) {
         githubTokenVisible.value = false;
         showError(error);
       }
     })
     .finally(() => {
-      if (requestId === tokenRequestId) {
+      if (!unmounted && host === currentHost && requestId === tokenRequestId) {
         githubTokenLoading.value = false;
       }
     });
@@ -87,15 +102,24 @@ function closeGitHubTokenDialog() {
 }
 
 function saveGitHubToken() {
+  const currentHost = host;
   githubTokenSaving.value = true;
-  props.host.updates
+  currentHost.updates
     .setGitHubToken(githubToken.value)
     .then(() => {
-      githubTokenVisible.value = false;
+      if (!unmounted && host === currentHost) {
+        githubTokenVisible.value = false;
+      }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      githubTokenSaving.value = false;
+      if (!unmounted && host === currentHost) {
+        githubTokenSaving.value = false;
+      }
     });
 }
 </script>
@@ -156,13 +180,15 @@ function saveGitHubToken() {
       <div v-if="githubTokenLoading" :class="styles.dialogLoading">
         <AppSpinner />
       </div>
-      <AppField v-else v-slot="{ id }" :label="t('GitHub Token')">
-        <SecretInput
-          :id="id"
-          v-model="githubToken"
-          :placeholder="t('Get higher GitHub API rate limits')"
-          :disabled="githubTokenSaving"
-        />
+      <AppField v-else :label="t('GitHub Token')">
+        <template #default="{ id }">
+          <SecretInput
+            :id="id"
+            v-model="githubToken"
+            :placeholder="t('Get higher GitHub API rate limits')"
+            :disabled="githubTokenSaving"
+          />
+        </template>
       </AppField>
       <div class="row-actions dialog-actions">
         <AppButton :disabled="githubTokenBusy" @click="closeGitHubTokenDialog">

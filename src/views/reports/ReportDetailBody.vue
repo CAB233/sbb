@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import {
   MiuixArrowPreference,
   MiuixBasicComponent,
@@ -32,14 +32,17 @@ import ReportShareDialog from "./ReportShareDialog.vue";
 
 export type ReportKind = "crash" | "oom" | "power";
 
-interface NormalizedReportFile {
+interface RawReportFile {
   name: string;
-  displayName: string;
   isStatic: boolean;
+}
+
+interface NormalizedReportFile extends RawReportFile {
+  displayName: string;
   path: string;
 }
 
-const props = defineProps<{
+const { kind, name, timestamp } = defineProps<{
   kind: ReportKind;
   name: string;
   timestamp: number | null;
@@ -47,11 +50,16 @@ const props = defineProps<{
 
 const host = useLocalDesktopHost();
 const { t, language } = useI18n();
-const files = ref<NormalizedReportFile[] | null>(null);
-const sharing = ref(false);
+const rawFiles = shallowRef<RawReportFile[] | null>(null);
+const sharing = shallowRef(false);
+let disposed = false;
 
-function crashReportPath(name: string, crashedAt: number | null, file?: string): string {
-  const base = `tools/crash-reports/${encodeURIComponent(name)}${file === undefined ? "" : `/${encodeURIComponent(file)}`}`;
+onBeforeUnmount(() => {
+  disposed = true;
+});
+
+function crashReportPath(reportName: string, crashedAt: number | null, file?: string): string {
+  const base = `tools/crash-reports/${encodeURIComponent(reportName)}${file === undefined ? "" : `/${encodeURIComponent(file)}`}`;
   return crashedAt !== null ? `${base}?at=${crashedAt}` : base;
 }
 
@@ -61,88 +69,95 @@ const LIST_PATHS: Record<ReportKind, string> = {
   power: "tools/power-reports",
 };
 
-const listPath = computed(() => LIST_PATHS[props.kind]);
+const listPath = computed(() => LIST_PATHS[kind]);
 
 const backLabel = computed(() => {
-  if (props.kind === "crash") {
+  if (kind === "crash") {
     return t("Crash Report");
   }
-  if (props.kind === "oom") {
+  if (kind === "oom") {
     return t("OOM Report");
   }
   return t("Power Report");
 });
 
 const pageTitle = computed(() => {
-  if (props.kind === "crash") {
-    return crashReportTitle(props.name, props.timestamp, language.value);
+  if (kind === "crash") {
+    return crashReportTitle(name, timestamp, language.value);
   }
-  if (props.kind === "oom") {
-    return oomReportTitle(props.name, props.timestamp, language.value);
+  if (kind === "oom") {
+    return oomReportTitle(name, timestamp, language.value);
   }
-  return powerReportTitle(props.name, props.timestamp, language.value);
+  return powerReportTitle(name, timestamp, language.value);
+});
+
+const files = computed<NormalizedReportFile[] | null>(() => {
+  const entries = rawFiles.value;
+  if (entries === null) {
+    return null;
+  }
+  return entries.map((entry) => {
+    const displayName =
+      kind === "crash"
+        ? crashReportFileDisplayName(entry.name, t)
+        : kind === "oom"
+          ? entry.isStatic
+            ? entry.name
+            : oomReportFileDisplayName(entry.name, t)
+          : entry.isStatic
+            ? entry.name
+            : powerReportFileDisplayName(entry.name, t);
+    const path =
+      kind === "crash"
+        ? crashReportPath(name, timestamp, entry.name)
+        : kind === "oom"
+          ? oomReportFilePath(name, entry.name, timestamp)
+          : powerReportFilePath(name, entry.name, timestamp);
+    return {
+      ...entry,
+      displayName,
+      path,
+    };
+  });
 });
 
 const hasConfiguration = computed(
-  () => files.value?.some((file) => file.name === "configuration.json") ?? false,
+  () => rawFiles.value?.some((file) => file.name === "configuration.json") ?? false,
 );
 const hasLog = computed(
-  () =>
-    props.kind !== "crash" && (files.value?.some((file) => file.name === "go.log") ?? false),
+  () => kind !== "crash" && (rawFiles.value?.some((file) => file.name === "go.log") ?? false),
 );
 
 watch(
-  [host, () => props.kind, () => props.name],
-  ([currentHost, kind, name], _prev, onCleanup) => {
+  [host, () => kind, () => name],
+  ([currentHost, currentKind, currentName], _prev, onCleanup) => {
     sharing.value = false;
     if (currentHost === null) {
-      files.value = null;
+      rawFiles.value = null;
       return;
     }
     let stale = false;
     onCleanup(() => {
       stale = true;
     });
-    files.value = null;
-    const store = currentHost.reports[kind];
+    rawFiles.value = null;
+    const store = currentHost.reports[currentKind];
     store
-      .read(name)
+      .read(currentName)
       .then((entries) => {
-        if (stale) {
+        if (stale || disposed) {
           return;
         }
-        files.value = entries.map((entry) => {
-          const isStatic =
-            "isBinary" in entry ? entry.isBinary : entry.isProfile;
-          const displayName =
-            kind === "crash"
-              ? crashReportFileDisplayName(entry.name, t)
-              : kind === "oom"
-                ? isStatic
-                  ? entry.name
-                  : oomReportFileDisplayName(entry.name, t)
-                : isStatic
-                  ? entry.name
-                  : powerReportFileDisplayName(entry.name, t);
-          const path =
-            kind === "crash"
-              ? crashReportPath(name, props.timestamp, entry.name)
-              : kind === "oom"
-                ? oomReportFilePath(name, entry.name, props.timestamp)
-                : powerReportFilePath(name, entry.name, props.timestamp);
-          return {
-            name: entry.name,
-            displayName,
-            isStatic,
-            path,
-          };
-        });
-        store.markRead(name).catch(showError);
+        rawFiles.value = entries.map((entry) => ({
+          name: entry.name,
+          isStatic: "isBinary" in entry ? entry.isBinary : entry.isProfile,
+        }));
+        store.markRead(currentName).catch(showError);
       })
       .catch((error: unknown) => {
         showError(error);
-        if (!stale) {
-          files.value = [];
+        if (!stale && !disposed) {
+          rawFiles.value = [];
         }
       });
   },
@@ -154,9 +169,13 @@ function removeReport() {
   if (currentHost === null) {
     return;
   }
-  currentHost.reports[props.kind]
-    .remove(props.name)
-    .then(() => navigate(listPath.value))
+  currentHost.reports[kind]
+    .remove(name)
+    .then(() => {
+      if (!disposed) {
+        navigate(listPath.value);
+      }
+    })
     .catch(showError);
 }
 
@@ -165,7 +184,7 @@ function handleSave(options: DesktopCrashReportExportOptions) {
   if (currentHost === null) {
     return;
   }
-  currentHost.reports[props.kind].exportFile(props.name, options).catch(showError);
+  currentHost.reports[kind].exportFile(name, options).catch(showError);
 }
 
 function handleShare(options: DesktopCrashReportExportOptions) {
@@ -173,8 +192,8 @@ function handleShare(options: DesktopCrashReportExportOptions) {
   if (currentHost === null) {
     return;
   }
-  currentHost.reports[props.kind]
-    .createArchive(props.name, options)
+  currentHost.reports[kind]
+    .createArchive(name, options)
     .then((archive) =>
       shareFile(currentHost, archive.fileName, archive.data, archive.mediaType),
     )

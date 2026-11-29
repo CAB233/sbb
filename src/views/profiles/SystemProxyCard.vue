@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, watchEffect } from "vue";
+import { onBeforeUnmount, shallowRef, watchEffect } from "vue";
 import { MiuixSwitchPreference } from "miuix-vue";
 
 import type { DesktopHost } from "../../app/desktop";
@@ -8,21 +8,26 @@ import { useI18n } from "../../app/i18n";
 import { AppCard, AppIcon } from "../../components/ui";
 import styles from "../ProfileViews.module.css";
 
-const props = defineProps<{
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
 const { t } = useI18n();
 const status = shallowRef<{ available: boolean; enabled: boolean } | null>(null);
-const busy = ref(false);
+const busy = shallowRef(false);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 watchEffect((onCleanup) => {
-  const host = props.host;
+  const currentHost = host;
   let stale = false;
-  host.systemProxy
+  currentHost.systemProxy
     .status()
     .then((value) => {
-      if (!stale) {
+      if (!stale && !unmounted) {
         status.value = value;
       }
     })
@@ -33,16 +38,25 @@ watchEffect((onCleanup) => {
 });
 
 function setEnabled(value: boolean) {
+  const currentHost = host;
   busy.value = true;
-  props.host.systemProxy
+  currentHost.systemProxy
     .setEnabled(value)
-    .then(() => props.host.systemProxy.status())
+    .then(() => currentHost.systemProxy.status())
     .then((next) => {
-      status.value = next;
+      if (!unmounted && host === currentHost) {
+        status.value = next;
+      }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      busy.value = false;
+      if (!unmounted && host === currentHost) {
+        busy.value = false;
+      }
     });
 }
 </script>

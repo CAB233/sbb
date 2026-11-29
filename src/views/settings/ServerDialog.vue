@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 
 import { createServerId, normalizeServerUrl, type Server } from "../../api/config";
 import { useI18n } from "../../app/i18n";
@@ -8,43 +8,38 @@ import { AppButton, AppDialog, AppField, SecretInput } from "../../components/ui
 import { useServerReachability } from "../../components/useServerReachability";
 import styles from "../SettingsView.module.css";
 
-const props = withDefaults(
-  defineProps<{
-    modelValue?: boolean;
-    server: Server | null;
-    canDelete: boolean;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+const { server, canDelete } = defineProps<{
+  server: Server | null;
+  canDelete: boolean;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [open: boolean];
   save: [server: Server];
   delete: [id: string];
   close: [];
 }>();
 
 const { t } = useI18n();
-const name = ref("");
-const url = ref("");
-const secret = ref("");
+const name = shallowRef("");
+const url = shallowRef("");
+const secret = shallowRef("");
 
 watch(
-  () => [props.modelValue, props.server] as const,
-  ([open, server]) => {
+  () => [model.value, server] as const,
+  ([open, nextServer]) => {
     if (open) {
-      name.value = server?.name ?? "";
-      url.value = server?.url ?? "";
-      secret.value = server?.secret ?? "";
+      name.value = nextServer?.name ?? "";
+      url.value = nextServer?.url ?? "";
+      secret.value = nextServer?.secret ?? "";
     }
   },
   { immediate: true },
 );
 
 const reachability = useServerReachability(
-  () => (props.modelValue ? url.value : ""),
+  () => (model.value ? url.value : ""),
   () => secret.value,
 );
 
@@ -52,7 +47,7 @@ const normalizedUrl = computed(() => normalizeServerUrl(url.value));
 const valid = computed(() => normalizedUrl.value !== "");
 
 function close() {
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 
@@ -67,7 +62,7 @@ function onSubmit() {
     return;
   }
   emit("save", {
-    id: props.server?.id ?? createServerId(),
+    id: server?.id ?? createServerId(),
     name: name.value.trim(),
     url: normalizedUrl.value,
     secret: secret.value,
@@ -75,43 +70,49 @@ function onSubmit() {
 }
 
 function onDelete() {
-  if (props.server !== null) {
-    emit("delete", props.server.id);
+  if (server !== null) {
+    emit("delete", server.id);
   }
 }
 </script>
 
 <template>
   <AppDialog
-    :model-value="modelValue"
+    :model-value="model"
     :title="server ? t('Edit Server') : t('New Server')"
     @update:model-value="onUpdateModelValue"
   >
     <form @submit.prevent="onSubmit">
-      <AppField v-slot="{ id }" :label="t('Name')">
-        <input
-          :id="id"
-          v-model="name"
-          class="input"
-          :placeholder="t('Optional')"
-        />
+      <AppField :label="t('Name')">
+        <template #default="{ id }">
+          <input
+            :id="id"
+            v-model="name"
+            class="input"
+            :placeholder="t('Optional')"
+          />
+        </template>
       </AppField>
 
-      <AppField v-slot="{ id }" :label="t('URL')">
-        <input
-          :id="id"
-          v-model="url"
-          class="input"
-          :placeholder="t('Required')"
-        />
+      <AppField :label="t('URL')">
+        <template #default="{ id }">
+          <input
+            :id="id"
+            v-model="url"
+            class="input"
+            :placeholder="t('Required')"
+          />
+        </template>
       </AppField>
 
-      <AppField v-slot="{ id }" :label="t('Secret')">
-        <SecretInput
-          :id="id"
-          v-model="secret"
-          :placeholder="t('Optional')"
-        />
+      <AppField :label="t('Secret')">
+        <template #default="{ id }">
+          <SecretInput
+            :id="id"
+            v-model="secret"
+            :placeholder="t('Optional')"
+          />
+        </template>
       </AppField>
 
       <ReachabilityIndicator :reachability="reachability" :url="url" />

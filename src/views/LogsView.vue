@@ -3,8 +3,8 @@ import {
   computed,
   onBeforeUnmount,
   onMounted,
-  ref,
   shallowRef,
+  useTemplateRef,
   watch,
   type CSSProperties,
 } from "vue";
@@ -82,6 +82,13 @@ interface RenderedSpan {
   pieces: TextPiece[];
 }
 
+interface CachedRenderedLine {
+  cacheKey: string;
+  spans: RenderedSpan[];
+}
+
+const lineRenderCache = new WeakMap<LogEntry, CachedRenderedLine>();
+
 function formatLogLine(
   message: string,
   highlight: string,
@@ -149,6 +156,21 @@ function formatLogLine(
   return spans;
 }
 
+function getCachedSpans(
+  entry: LogEntry,
+  highlight: string,
+  background: Rgb,
+  cacheKey: string,
+): RenderedSpan[] {
+  const cached = lineRenderCache.get(entry);
+  if (cached !== undefined && cached.cacheKey === cacheKey) {
+    return cached.spans;
+  }
+  const spans = formatLogLine(entry.message, highlight, background);
+  lineRenderCache.set(entry, { cacheKey, spans });
+  return spans;
+}
+
 const api = useApi();
 const host = useDesktopHost();
 const { t } = useI18n();
@@ -158,11 +180,11 @@ const outage = useStreamOutage(
   () => isTerminalCode(logs.value.errorCode),
 );
 
-const level = ref<LogLevel | null>(null);
-const paused = ref(false);
+const level = shallowRef<LogLevel | null>(null);
+const paused = shallowRef(false);
 const frozen = shallowRef<LogEntry[]>([]);
-const search = ref("");
-const viewRef = ref<HTMLDivElement | null>(null);
+const search = shallowRef("");
+const viewRef = useTemplateRef<HTMLDivElement>("logView");
 const background = shallowRef<Rgb>(resolveBackground());
 
 let themeObserver: MutationObserver | null = null;
@@ -221,9 +243,10 @@ const visible = computed(() =>
 const renderedLines = computed(() => {
   const highlight = search.value.trim();
   const bg = background.value;
+  const cacheKey = `${highlight}\0${bg[0]},${bg[1]},${bg[2]}`;
   return visible.value.map((entry) => ({
     id: entry.id,
-    spans: formatLogLine(entry.message, highlight, bg),
+    spans: getCachedSpans(entry, highlight, bg, cacheKey),
   }));
 });
 
@@ -333,12 +356,13 @@ watch(
 
     <div
       v-if="sourceEntries.length > 0 && outage === null"
-      ref="viewRef"
+      ref="logView"
       :class="styles.logView"
     >
       <span
         v-for="line in renderedLines"
         :key="line.id"
+        v-memo="[line.spans]"
         :class="styles.logLine"
       >
         <span

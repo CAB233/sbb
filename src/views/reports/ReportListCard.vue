@@ -14,7 +14,7 @@ export interface ReportListItem {
   path: string;
 }
 
-defineProps<{
+const { items, footerHint } = defineProps<{
   items: ReportListItem[];
   footerHint?: string;
 }>();

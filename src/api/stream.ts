@@ -1,5 +1,12 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { shallowRef, toValue, watchEffect, type MaybeRefOrGetter, type ShallowRef } from "vue";
+import {
+  shallowReadonly,
+  shallowRef,
+  toValue,
+  watchEffect,
+  type MaybeRefOrGetter,
+  type ShallowRef,
+} from "vue";
 
 export type StreamPhase = "connecting" | "active" | "error";
 
@@ -166,17 +173,57 @@ export class StreamStore<T> {
   }
 }
 
+export interface UseStreamOptions<T> {
+  enabled?: MaybeRefOrGetter<boolean>;
+  fallback?: () => T;
+}
+
 export function useStream<T>(
   store: MaybeRefOrGetter<StreamStore<T>>,
+  options?: UseStreamOptions<T>,
+): Readonly<ShallowRef<StreamSnapshot<T>>>;
+export function useStream<T>(
+  store: MaybeRefOrGetter<StreamStore<T> | null>,
+  options: UseStreamOptions<T> & { fallback: () => T },
+): Readonly<ShallowRef<StreamSnapshot<T>>>;
+export function useStream<T>(
+  store: MaybeRefOrGetter<StreamStore<T> | null>,
+  options?: UseStreamOptions<T>,
 ): Readonly<ShallowRef<StreamSnapshot<T>>> {
-  const snapshot = shallowRef<StreamSnapshot<T>>(toValue(store).getSnapshot());
-  watchEffect((onCleanup) => {
+  const resolveIdle = (): StreamSnapshot<T> => {
+    if (options?.fallback) {
+      return { phase: "connecting", data: options.fallback() };
+    }
     const current = toValue(store);
+    if (current !== null) {
+      return current.getSnapshot();
+    }
+    throw new Error("useStream requires a fallback when store can be null");
+  };
+
+  const initialEnabled = options?.enabled === undefined ? true : toValue(options.enabled);
+  const initialStore = initialEnabled ? toValue(store) : null;
+  const snapshot = shallowRef<StreamSnapshot<T>>(
+    initialEnabled && initialStore !== null ? initialStore.getSnapshot() : resolveIdle(),
+  );
+
+  watchEffect((onCleanup) => {
+    const enabled = options?.enabled === undefined ? true : toValue(options.enabled);
+    if (!enabled) {
+      snapshot.value = resolveIdle();
+      return;
+    }
+    const current = toValue(store);
+    if (current === null) {
+      snapshot.value = resolveIdle();
+      return;
+    }
     snapshot.value = current.getSnapshot();
     const unsubscribe = current.subscribe(() => {
       snapshot.value = current.getSnapshot();
     });
     onCleanup(unsubscribe);
   });
-  return snapshot;
+
+  return shallowReadonly(snapshot);
 }

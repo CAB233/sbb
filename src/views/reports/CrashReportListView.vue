@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 
 import { useLocalDesktopHost, type DesktopCrashReport } from "../../app/desktop";
 import { showError } from "../../app/errorStore";
@@ -10,10 +10,15 @@ import ReportListCard, { type ReportListItem } from "./ReportListCard.vue";
 
 const host = useLocalDesktopHost();
 const { t } = useI18n();
-const reports = ref<DesktopCrashReport[] | null>(null);
+const reports = shallowRef<DesktopCrashReport[] | null>(null);
 const isDev = import.meta.env.DEV;
 
 let loadToken = 0;
+let disposed = false;
+
+onBeforeUnmount(() => {
+  disposed = true;
+});
 
 function reload() {
   const currentHost = host.value;
@@ -25,13 +30,13 @@ function reload() {
   currentHost.reports.crash
     .list()
     .then((list) => {
-      if (token === loadToken && host.value === currentHost) {
+      if (!disposed && token === loadToken && host.value === currentHost) {
         reports.value = list;
       }
     })
     .catch((error: unknown) => {
       showError(error);
-      if (token === loadToken && host.value === currentHost) {
+      if (!disposed && token === loadToken && host.value === currentHost) {
         reports.value = [];
       }
     });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onBeforeUnmount, shallowRef } from "vue";
 
 import type { DesktopHost } from "../../app/desktop";
 import { showError } from "../../app/errorStore";
@@ -7,34 +7,46 @@ import { useI18n } from "../../app/i18n";
 import { AppButton, AppDialog } from "../../components/ui";
 import { openUpdateDialog } from "./updateState";
 
-const props = defineProps<{
+const { modelValue, host } = defineProps<{
   modelValue: boolean;
   host: DesktopHost;
 }>();
 
 const { t } = useI18n();
-const busy = ref(false);
+const busy = shallowRef(false);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 function decline() {
   if (busy.value) {
     return;
   }
-  void props.host.updates.setPrompted().catch(showError);
+  void host.updates.setPrompted().catch(showError);
 }
 
 function accept() {
+  const currentHost = host;
   busy.value = true;
-  props.host.updates
+  currentHost.updates
     .setCheckUpdateEnabled(true)
-    .then(() => props.host.updates.check())
+    .then(() => currentHost.updates.check())
     .then((info) => {
-      if (info !== null) {
+      if (!unmounted && host === currentHost && info !== null) {
         openUpdateDialog();
       }
     })
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      busy.value = false;
+      if (!unmounted && host === currentHost) {
+        busy.value = false;
+      }
     });
 }
 

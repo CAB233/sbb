@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 
 import { useIsMobile } from "../../app/context";
 import {
@@ -22,62 +22,61 @@ import ProfilePickerList from "./ProfilePickerList.vue";
 import ProfileQRDialog from "./ProfileQRDialog.vue";
 import styles from "../ProfileViews.module.css";
 
-const props = withDefaults(
-  defineProps<{
-    host: DesktopHost;
-    modelValue?: boolean;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+defineOptions({ inheritAttrs: false });
+
+const { host } = defineProps<{
+  host: DesktopHost;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
 const { t } = useI18n();
 const isMobile = useIsMobile();
-const profilesState = useDesktopProfiles(() => props.host);
+const profilesState = useDesktopProfiles(() => host);
 
 const profiles = computed(() => profilesState.value.profiles);
 const selectedId = computed(() => profilesState.value.selectedId);
 
-const editing = ref(false);
-const updatingId = ref<string | null>(null);
+const editing = shallowRef(false);
+const updatingId = shallowRef<string | null>(null);
 
 const editingProfile = shallowRef<DesktopProfile | null>(null);
-const editingProfileOpen = ref(false);
+const editingProfileOpen = shallowRef(false);
 
 const qrProfile = shallowRef<DesktopProfile | null>(null);
-const qrOpen = ref(false);
+const qrOpen = shallowRef(false);
 
 const qrsProfile = shallowRef<DesktopProfile | null>(null);
-const qrsOpen = ref(false);
+const qrsOpen = shallowRef(false);
+
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
 
 const subDialogOpen = computed(
   () => editingProfileOpen.value || qrOpen.value || qrsOpen.value,
 );
 
 const desktopDialogOpen = computed(
-  () => !isMobile.value && props.modelValue && !subDialogOpen.value,
+  () => !isMobile.value && model.value && !subDialogOpen.value,
 );
 const mobileSheetOpen = computed(
-  () => isMobile.value && props.modelValue && !subDialogOpen.value,
+  () => isMobile.value && model.value && !subDialogOpen.value,
 );
 
-watch(
-  () => props.modelValue,
-  (open) => {
-    if (!open) {
-      editing.value = false;
-      editingProfileOpen.value = false;
-      qrOpen.value = false;
-      qrsOpen.value = false;
-    }
-  },
-);
+watch(model, (open) => {
+  if (!open) {
+    editing.value = false;
+    editingProfileOpen.value = false;
+    qrOpen.value = false;
+    qrsOpen.value = false;
+  }
+});
 
 watch(
   () => profiles.value.length,
@@ -89,7 +88,7 @@ watch(
 );
 
 function closePicker() {
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 
@@ -100,27 +99,44 @@ function onHostModelUpdate(next: boolean) {
 }
 
 function selectProfile(id: string) {
-  props.host.profiles.select(id).then(closePicker).catch(showError);
+  const currentHost = host;
+  currentHost.profiles
+    .select(id)
+    .then(() => {
+      if (!unmounted) {
+        closePicker();
+      }
+    })
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    });
 }
 
 function updateRemote(profile: DesktopProfile) {
+  const currentHost = host;
   updatingId.value = profile.id;
-  props.host.profiles
+  currentHost.profiles
     .updateRemote(profile.id)
-    .catch(showError)
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      if (updatingId.value === profile.id) {
+      if (!unmounted && host === currentHost && updatingId.value === profile.id) {
         updatingId.value = null;
       }
     });
 }
 
 function removeProfile(id: string) {
-  void props.host.profiles.remove(id).catch(showError);
+  void host.profiles.remove(id).catch(showError);
 }
 
 function reorderProfiles(ids: string[]) {
-  void props.host.profiles.reorder(ids).catch(showError);
+  void host.profiles.reorder(ids).catch(showError);
 }
 
 function openEdit(profile: DesktopProfile) {

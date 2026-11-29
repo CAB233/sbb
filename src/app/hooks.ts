@@ -1,7 +1,7 @@
 import {
   computed,
   onScopeDispose,
-  ref,
+  shallowReadonly,
   shallowRef,
   toValue,
   watch,
@@ -13,6 +13,7 @@ import {
 } from "vue";
 
 import type { StreamSnapshot } from "../api/stream";
+import { pushEscapeHandler } from "../components/ui/overlay";
 import { loadTerminalConfig, TERMINAL_CONFIG_EVENT, type TerminalConfig } from "../lib/tailscaleSSH";
 
 export const RECONNECT_GRACE_MS = 6500;
@@ -22,7 +23,7 @@ export function useStreamOutage(
   immediate: MaybeRefOrGetter<boolean>,
   graceMs = RECONNECT_GRACE_MS,
 ): ComputedRef<string | null> {
-  const outage = ref<string | null>(null);
+  const outage = shallowRef<string | null>(null);
   let lastError = "";
   let timer: number | null = null;
 
@@ -65,7 +66,7 @@ export function useStreamOutage(
 // Mobile visualViewport height stays fixed while the page rubber-band scrolls;
 // offsetTop changes even though the keyboard remains anchored to the layout viewport.
 export function useKeyboardInset(): Readonly<Ref<number>> {
-  const inset = ref(0);
+  const inset = shallowRef(0);
   const viewport = window.visualViewport;
   if (viewport) {
     const update = () => {
@@ -76,7 +77,7 @@ export function useKeyboardInset(): Readonly<Ref<number>> {
     viewport.addEventListener("resize", update);
     onScopeDispose(() => viewport.removeEventListener("resize", update));
   }
-  return inset;
+  return shallowReadonly(inset);
 }
 
 export function useTerminalConfig(): Readonly<ShallowRef<TerminalConfig>> {
@@ -90,33 +91,7 @@ export function useTerminalConfig(): Readonly<ShallowRef<TerminalConfig>> {
     window.removeEventListener("storage", update);
     window.removeEventListener(TERMINAL_CONFIG_EVENT, update);
   });
-  return config;
-}
-
-const escapeStack: (() => void)[] = [];
-
-function useEscapeEntry(active: MaybeRefOrGetter<boolean>, onDismiss: () => void): void {
-  watchEffect((onCleanup) => {
-    if (!toValue(active)) {
-      return;
-    }
-    const entry = () => onDismiss();
-    escapeStack.push(entry);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && escapeStack[escapeStack.length - 1] === entry) {
-        event.preventDefault();
-        entry();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    onCleanup(() => {
-      const index = escapeStack.indexOf(entry);
-      if (index >= 0) {
-        escapeStack.splice(index, 1);
-      }
-      window.removeEventListener("keydown", onKeyDown);
-    });
-  });
+  return shallowReadonly(config);
 }
 
 export function useDismiss(
@@ -124,11 +99,11 @@ export function useDismiss(
   open: MaybeRefOrGetter<boolean>,
   onDismiss: () => void,
 ): void {
-  useEscapeEntry(open, onDismiss);
   watchEffect((onCleanup) => {
     if (!toValue(open)) {
       return;
     }
+    const removeEscape = pushEscapeHandler(onDismiss);
     const onPointerDown = (event: PointerEvent) => {
       const el = toValue(target);
       if (el && !el.contains(event.target as Node)) {
@@ -136,7 +111,10 @@ export function useDismiss(
       }
     };
     window.addEventListener("pointerdown", onPointerDown);
-    onCleanup(() => window.removeEventListener("pointerdown", onPointerDown));
+    onCleanup(() => {
+      removeEscape();
+      window.removeEventListener("pointerdown", onPointerDown);
+    });
   });
 }
 
@@ -192,7 +170,7 @@ export function useUnaryOnce<T>(
       stale = true;
     });
   });
-  return value;
+  return shallowReadonly(value);
 }
 
 export function useStreamingAction(): {
@@ -202,8 +180,8 @@ export function useStreamingAction(): {
   start: (run: (signal: AbortSignal) => Promise<void>) => void;
   stop: () => void;
 } {
-  const running = ref(false);
-  const error = ref("");
+  const running = shallowRef(false);
+  const error = shallowRef("");
   let controller: AbortController | null = null;
 
   onScopeDispose(() => {
@@ -239,5 +217,11 @@ export function useStreamingAction(): {
     error.value = message;
   };
 
-  return { running, error, reportError, start, stop };
+  return {
+    running: shallowReadonly(running),
+    error: shallowReadonly(error),
+    reportError,
+    start,
+    stop,
+  };
 }

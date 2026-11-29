@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 
-const props = defineProps<{
+const { label, inputId } = defineProps<{
   label?: string;
   inputId?: string;
 }>();
 
+defineSlots<{
+  label?: () => unknown;
+  default?: (props: { id: string }) => unknown;
+}>();
+
 const generatedId = useId();
-const controlId = computed(() => props.inputId ?? generatedId);
+const controlId = computed(() => inputId ?? generatedId);
 </script>
 
 <template>

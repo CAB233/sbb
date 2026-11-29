@@ -1,4 +1,11 @@
-import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from "vue";
+import {
+  computed,
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef,
+  type ComputedRef,
+  type ShallowRef,
+} from "vue";
 
 const LONG_PRESS_DELAY = 500;
 const LONG_PRESS_MOVE_LIMIT = 10;
@@ -18,7 +25,7 @@ export interface ContextMenuTriggerAttrs {
 }
 
 export interface UseContextMenuReturn {
-  point: Ref<ContextMenuPoint | null>;
+  point: Readonly<ShallowRef<ContextMenuPoint | null>>;
   open: ComputedRef<boolean>;
   openAt: (x: number, y: number) => void;
   close: () => void;
@@ -26,7 +33,7 @@ export interface UseContextMenuReturn {
 }
 
 export function useContextMenu(): UseContextMenuReturn {
-  const point = ref<ContextMenuPoint | null>(null);
+  const point = shallowRef<ContextMenuPoint | null>(null);
   const open = computed(() => point.value !== null);
 
   let press: { timer: number; x: number; y: number } | null = null;
@@ -93,5 +100,11 @@ export function useContextMenu(): UseContextMenuReturn {
     },
   };
 
-  return { point, open, openAt, close, triggerAttrs };
+  return {
+    point: shallowReadonly(point),
+    open,
+    openAt,
+    close,
+    triggerAttrs,
+  };
 }

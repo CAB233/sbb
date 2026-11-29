@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { nextTick, useTemplateRef, watch } from "vue";
 import { MiuixSurface, MiuixTopAppBar } from "miuix-vue";
 
 import { useIsMobile } from "../../app/context";
@@ -8,52 +8,55 @@ import AppIconButton from "./AppIconButton.vue";
 import { acquireScrim, pushEscapeHandler } from "./overlay";
 import styles from "./DetailShell.module.css";
 
-const props = withDefaults(
-  defineProps<{
-    open?: boolean;
-    backLabel: string;
-    title?: string;
-    subtitle?: string;
-  }>(),
-  {
-    open: true,
-    title: "",
-  },
-);
+defineOptions({ inheritAttrs: false });
+
+const {
+  open = true,
+  backLabel,
+  title = "",
+  subtitle,
+} = defineProps<{
+  open?: boolean;
+  backLabel: string;
+  title?: string;
+  subtitle?: string;
+}>();
 
 const emit = defineEmits<{
   close: [];
 }>();
 
+defineSlots<{
+  title?: () => unknown;
+  subtitle?: () => unknown;
+  accessory?: () => unknown;
+  default?: () => unknown;
+}>();
+
 const isMobile = useIsMobile();
-const drawerHostRef = ref<HTMLElement | null>(null);
-
-let releaseScrim: (() => void) | null = null;
-let removeEscape: (() => void) | null = null;
-
-function cleanup() {
-  releaseScrim?.();
-  releaseScrim = null;
-  removeEscape?.();
-  removeEscape = null;
-}
+const drawerHostRef = useTemplateRef<HTMLDivElement>("drawerHost");
 
 watch(
-  () => [props.open, isMobile.value] as const,
-  async ([isOpen, mobile]) => {
-    cleanup();
+  () => [open, isMobile.value] as const,
+  async ([isOpen, mobile], _prev, onCleanup) => {
     if (!isOpen || mobile) {
       return;
     }
-    releaseScrim = acquireScrim("drawer");
-    removeEscape = pushEscapeHandler(() => emit("close"));
+    let active = true;
+    const releaseScrim = acquireScrim("drawer");
+    const removeEscape = pushEscapeHandler(() => emit("close"));
+    onCleanup(() => {
+      active = false;
+      releaseScrim();
+      removeEscape();
+    });
     await nextTick();
-    drawerHostRef.value?.focus();
+    if (active) {
+      drawerHostRef.value?.focus();
+    }
   },
   { immediate: true },
 );
-
-onBeforeUnmount(cleanup);
 
 function onBackdropPointerDown(event: PointerEvent) {
   if (event.target === event.currentTarget) {
@@ -96,7 +99,7 @@ function onBackdropPointerDown(event: PointerEvent) {
   <Teleport v-else-if="open" to="body">
     <div class="drawer-backdrop" @pointerdown="onBackdropPointerDown">
       <div
-        ref="drawerHostRef"
+        ref="drawerHost"
         class="drawer"
         role="dialog"
         aria-modal="true"

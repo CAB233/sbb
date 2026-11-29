@@ -1,4 +1,13 @@
-import { ref, shallowRef, toValue, type MaybeRefOrGetter, type Ref, type ShallowRef } from "vue";
+import {
+  computed,
+  shallowReadonly,
+  shallowRef,
+  toValue,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+  type Ref,
+  type ShallowRef,
+} from "vue";
 
 import { navigate, useIsMobile } from "../app/context";
 import { useDesktopHost } from "../app/desktop";
@@ -11,13 +20,21 @@ import {
   type SSHSessionOptions,
 } from "../lib/tailscaleSSH";
 
+const sshPrefsVersion = shallowRef(0);
+
+export function isSSHRemembered(stableID: string): boolean {
+  void sshPrefsVersion.value;
+  return loadSSHPrefs()[stableID]?.remember ?? false;
+}
+
 export interface UseTailscaleSSHReturn {
-  promptOpen: Ref<boolean>;
-  promptPeer: ShallowRef<TailscalePeer | null>;
-  mobileSession: ShallowRef<SSHSessionOptions | null>;
-  activeTag: Ref<string>;
+  promptOpen: Readonly<Ref<boolean>>;
+  promptPeer: Readonly<ShallowRef<TailscalePeer | null>>;
+  mobileSession: Readonly<ShallowRef<SSHSessionOptions | null>>;
+  activeTag: ComputedRef<string>;
   connect: (peer: TailscalePeer, overrideTag?: string) => void;
   prompt: (peer: TailscalePeer, overrideTag?: string) => void;
+  setPromptOpen: (open: boolean) => void;
   cancelPrompt: () => void;
   confirmPrompt: (username: string, terminalType: string, remember: boolean) => void;
   closeMobileSession: () => void;
@@ -26,10 +43,11 @@ export interface UseTailscaleSSHReturn {
 export function useTailscaleSSH(tag: MaybeRefOrGetter<string> = ""): UseTailscaleSSHReturn {
   const desktop = useDesktopHost();
   const isMobile = useIsMobile();
-  const promptOpen = ref(false);
+  const promptOpen = shallowRef(false);
   const promptPeer = shallowRef<TailscalePeer | null>(null);
   const mobileSession = shallowRef<SSHSessionOptions | null>(null);
-  const activeTag = ref(toValue(tag));
+  const overrideTagRef = shallowRef<string | null>(null);
+  const activeTag = computed(() => overrideTagRef.value ?? toValue(tag));
 
   const openSession = (
     endpointTag: string,
@@ -43,7 +61,7 @@ export function useTailscaleSSH(tag: MaybeRefOrGetter<string> = ""): UseTailscal
       return;
     }
     if (isMobile.value) {
-      activeTag.value = endpointTag;
+      overrideTagRef.value = endpointTag === toValue(tag) ? null : endpointTag;
       mobileSession.value = buildSSHSession(endpointTag, peer, username, terminalType);
       return;
     }
@@ -55,7 +73,7 @@ export function useTailscaleSSH(tag: MaybeRefOrGetter<string> = ""): UseTailscal
   };
 
   const prompt = (peer: TailscalePeer, overrideTag?: string) => {
-    activeTag.value = overrideTag ?? toValue(tag);
+    overrideTagRef.value = overrideTag ?? null;
     promptPeer.value = peer;
     promptOpen.value = true;
   };
@@ -66,8 +84,12 @@ export function useTailscaleSSH(tag: MaybeRefOrGetter<string> = ""): UseTailscal
     if (peerPrefs?.remember) {
       openSession(endpointTag, peer, peerPrefs.username, peerPrefs.terminalType);
     } else {
-      prompt(peer, endpointTag);
+      prompt(peer, overrideTag);
     }
+  };
+
+  const setPromptOpen = (open: boolean) => {
+    promptOpen.value = open;
   };
 
   const cancelPrompt = () => {
@@ -80,21 +102,24 @@ export function useTailscaleSSH(tag: MaybeRefOrGetter<string> = ""): UseTailscal
       return;
     }
     saveSSHPrefs(peer.stableID, { username, terminalType, remember });
+    sshPrefsVersion.value += 1;
     promptOpen.value = false;
     openSession(activeTag.value, peer, username, terminalType);
   };
 
   const closeMobileSession = () => {
     mobileSession.value = null;
+    overrideTagRef.value = null;
   };
 
   return {
-    promptOpen,
-    promptPeer,
-    mobileSession,
+    promptOpen: shallowReadonly(promptOpen),
+    promptPeer: shallowReadonly(promptPeer),
+    mobileSession: shallowReadonly(mobileSession),
     activeTag,
     connect,
     prompt,
+    setPromptOpen,
     cancelPrompt,
     confirmPrompt,
     closeMobileSession,

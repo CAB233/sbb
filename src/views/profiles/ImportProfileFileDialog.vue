@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { ref, shallowRef, watchEffect } from "vue";
+import { shallowRef, watchEffect } from "vue";
 
 import type { DesktopHost } from "../../app/desktop";
 import ProfileImportDialog, { type ProfileImportRequest } from "./ProfileImportDialog.vue";
 
-const props = defineProps<{
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
 const request = shallowRef<ProfileImportRequest | null>(null);
-const open = ref(false);
+const open = shallowRef(false);
 
 watchEffect((onCleanup) => {
-  const unsubscribe = props.host.onImportProfileFile((value) => {
+  const unsubscribe = host.onImportProfileFile((value) => {
     request.value = value;
     open.value = true;
   });

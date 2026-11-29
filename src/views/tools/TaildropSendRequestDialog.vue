@@ -1,70 +1,44 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watchEffect } from "vue";
+import { computed, shallowRef, watchEffect } from "vue";
 import { MiuixSmallTitle } from "miuix-vue";
 
-import type { StreamSnapshot } from "../../api/stream";
+import { useStream } from "../../api/stream";
 import { navigate, useApi } from "../../app/context";
 import type { DesktopHost, DesktopTaildropFile } from "../../app/desktop";
 import { useI18n } from "../../app/i18n";
 import { AppButton, AppDialog, AppSpinner, StateDot } from "../../components/ui";
-import {
-  ServiceStatus_Type,
-  type ServiceStatus,
-  type TailscaleEndpointStatus,
-  type TailscalePeer,
-} from "../../gen/daemon/started_service_pb";
+import { ServiceStatus_Type, type TailscalePeer } from "../../gen/daemon/started_service_pb";
 import { startDesktopTaildropSend } from "../../lib/taildropSend";
 import { allPeers, peerDisplayName } from "../../lib/tailscaleSSH";
 import styles from "../TaildropView.module.css";
 import { taildropPath } from "../TaildropView";
 
-const props = defineProps<{
+const { host } = defineProps<{
   host: DesktopHost;
 }>();
 
 const api = useApi();
 const { t } = useI18n();
 
-const open = ref(false);
+const open = shallowRef(false);
 const files = shallowRef<DesktopTaildropFile[]>([]);
 
 watchEffect((onCleanup) => {
-  const unsubscribe = props.host.onTaildropSendRequested((requested) => {
+  const unsubscribe = host.onTaildropSendRequested((requested) => {
     files.value = requested;
     open.value = true;
   });
   onCleanup(unsubscribe);
 });
 
-const serviceStatus = shallowRef<StreamSnapshot<{ status: ServiceStatus | null }>>({
-  phase: "connecting",
-  data: { status: null },
+const serviceStatus = useStream(() => api.value.serviceStatus, {
+  enabled: open,
+  fallback: () => ({ status: null }),
 });
 
-const tailscale = shallowRef<
-  StreamSnapshot<{ endpoints: TailscaleEndpointStatus[]; loaded: boolean }>
->({
-  phase: "connecting",
-  data: { endpoints: [], loaded: false },
-});
-
-watchEffect((onCleanup) => {
-  if (!open.value) {
-    return;
-  }
-  const currentApi = api.value;
-  serviceStatus.value = currentApi.serviceStatus.getSnapshot();
-  tailscale.value = currentApi.tailscale.getSnapshot();
-  const unsubStatus = currentApi.serviceStatus.subscribe(() => {
-    serviceStatus.value = currentApi.serviceStatus.getSnapshot();
-  });
-  const unsubTailscale = currentApi.tailscale.subscribe(() => {
-    tailscale.value = currentApi.tailscale.getSnapshot();
-  });
-  onCleanup(() => {
-    unsubStatus();
-    unsubTailscale();
-  });
+const tailscale = useStream(() => api.value.tailscale, {
+  enabled: open,
+  fallback: () => ({ endpoints: [], loaded: false }),
 });
 
 const started = computed(
@@ -84,7 +58,7 @@ const targets = computed(() =>
 function startSending(tag: string, peer: TailscalePeer) {
   startDesktopTaildropSend(
     api.value,
-    props.host,
+    host,
     tag,
     peer.stableID,
     peerDisplayName(peer),

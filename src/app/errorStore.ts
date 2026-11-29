@@ -1,9 +1,10 @@
-import { shallowRef, type ShallowRef } from "vue";
+import { shallowReadonly, shallowRef, type ShallowRef } from "vue";
 
 import { describeError } from "../api/stream";
 
 let queue: string[] = [];
 const currentError = shallowRef<string | null>(null);
+const readonlyError = shallowReadonly(currentError);
 
 function sync() {
   currentError.value = queue[0] ?? null;
@@ -24,5 +25,5 @@ export function dismissError(): void {
 }
 
 export function useCurrentError(): Readonly<ShallowRef<string | null>> {
-  return currentError;
+  return readonlyError;
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, shallowRef } from "vue";
 import {
   MiuixArrowPreference,
   MiuixBasicComponent,
@@ -138,7 +138,9 @@ function mergeDeviceRows(
   return rows;
 }
 
-const props = defineProps<{
+defineOptions({ inheritAttrs: false });
+
+const { tag } = defineProps<{
   tag: string;
 }>();
 
@@ -146,9 +148,10 @@ const api = useApi();
 const { t } = useI18n();
 const isMobile = useIsMobile();
 const usbip = useStream(() => api.value.usbip);
-const provider = useUsbipProvider(api, () => props.tag);
+const provider = useUsbipProvider(api, () => tag);
+const providerEndError = provider.endError;
 
-const pendingLeave = ref<(() => void) | null>(null);
+const pendingLeave = shallowRef<(() => void) | null>(null);
 const leaveDialogOpen = computed({
   get: () => pendingLeave.value !== null,
   set: (value: boolean) => {
@@ -158,8 +161,14 @@ const leaveDialogOpen = computed({
   },
 });
 
-const detailKey = ref<string | null>(null);
-const permitted = ref<PermittedDevice[] | null>(null);
+const detailKey = shallowRef<string | null>(null);
+const permitted = shallowRef<PermittedDevice[] | null>(null);
+let permittedRequestToken = 0;
+let disposed = false;
+
+onBeforeUnmount(() => {
+  disposed = true;
+});
 
 const sharing = computed(
   () =>
@@ -172,11 +181,11 @@ useNavigationGuard(sharing, (proceed) => {
 });
 
 const server = computed(() =>
-  usbip.value.data.servers.find((entry) => entry.serverTag === props.tag),
+  usbip.value.data.servers.find((entry) => entry.serverTag === tag),
 );
 const pageTitle = computed(() =>
-  usbip.value.data.servers.length > 1 && props.tag
-    ? t("USB/IP: {tag}", { tag: props.tag })
+  usbip.value.data.servers.length > 1 && tag
+    ? t("USB/IP: {tag}", { tag })
     : t("USB/IP"),
 );
 
@@ -215,13 +224,18 @@ const selectedInterfaces = computed(() => {
 
 function handleAddMenuClick(isOpen: boolean, toggle: () => void) {
   if (!isOpen) {
+    const token = ++permittedRequestToken;
     permitted.value = null;
     void provider.listPermitted().then(
       (list) => {
-        permitted.value = list;
+        if (!disposed && token === permittedRequestToken) {
+          permitted.value = list;
+        }
       },
       () => {
-        permitted.value = [];
+        if (!disposed && token === permittedRequestToken) {
+          permitted.value = [];
+        }
       },
     );
   }
@@ -304,9 +318,9 @@ function confirmLeave() {
     <div v-if="server" class="settings-stack">
       <section class="miuix-section">
         <MiuixSmallTitle :text="t('Devices')" />
-        <div v-if="provider.endError.value" class="banner error">
+        <div v-if="providerEndError" class="banner error">
           <AppIcon name="warning_amber" />
-          <div>{{ provider.endError.value }}</div>
+          <div>{{ providerEndError }}</div>
         </div>
         <MiuixCard>
           <EmptyState v-if="rows.length === 0" icon="usb">

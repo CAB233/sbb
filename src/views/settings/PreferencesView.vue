@@ -7,7 +7,7 @@ import { AccentMenu, AppIcon, LanguageSelect, ThemeSelect } from "../../componen
 import styles from "../SettingsView.module.css";
 import SettingsPageHeader from "./SettingsPageHeader.vue";
 
-defineProps<{
+const { theme, accent } = defineProps<{
   theme: ThemePreference;
   accent: AccentPreference;
 }>();
@@ -24,14 +24,14 @@ const { t } = useI18n();
   <div class="page">
     <SettingsPageHeader :title="t('Preferences')" />
     <div class="settings-stack">
-      <MiuixCard :class="[styles.groupCard, styles.overflowVisible]">
+      <MiuixCard :class="styles.groupCard">
         <MiuixBasicComponent :title="t('Appearance')">
           <template #start>
             <AppIcon name="brightness_auto" :size="18" />
           </template>
           <template #end>
             <div :class="styles.controlEnd">
-              <ThemeSelect :model-value="theme" @change="emit('themeChange', $event)" />
+              <ThemeSelect :model-value="theme" @update:model-value="emit('themeChange', $event)" />
             </div>
           </template>
         </MiuixBasicComponent>
@@ -42,7 +42,7 @@ const { t } = useI18n();
           </template>
           <template #end>
             <div :class="styles.controlEnd">
-              <AccentMenu :model-value="accent" @change="emit('accentChange', $event)" />
+              <AccentMenu :model-value="accent" @update:model-value="emit('accentChange', $event)" />
             </div>
           </template>
         </MiuixBasicComponent>

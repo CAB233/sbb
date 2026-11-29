@@ -6,12 +6,9 @@ import { useI18n } from "../../app/i18n";
 import type { IconName } from "../iconPaths";
 import AppIcon from "./AppIcon.vue";
 
-const props = defineProps<{
-  modelValue: ThemePreference;
-}>();
+const model = defineModel<ThemePreference>({ required: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [theme: ThemePreference];
   change: [theme: ThemePreference];
 }>();
 
@@ -26,8 +23,8 @@ const options = computed<readonly { value: ThemePreference; icon: IconName; titl
 );
 
 function select(theme: ThemePreference) {
-  if (theme !== props.modelValue) {
-    emit("update:modelValue", theme);
+  if (theme !== model.value) {
+    model.value = theme;
     emit("change", theme);
   }
 }
@@ -41,8 +38,8 @@ function select(theme: ThemePreference) {
       type="button"
       :title="option.title"
       :aria-label="option.title"
-      :aria-pressed="modelValue === option.value"
-      :class="{ active: modelValue === option.value }"
+      :aria-pressed="model === option.value"
+      :class="{ active: model === option.value }"
       @click="select(option.value)"
     >
       <AppIcon :name="option.icon" :size="15" />

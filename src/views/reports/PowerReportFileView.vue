@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ReportFileBody from "./ReportFileBody.vue";
 
-defineProps<{
+const { name, file, recordedAt } = defineProps<{
   name: string;
   file: string;
   recordedAt: number | null;

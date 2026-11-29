@@ -12,26 +12,25 @@ export interface PageHeaderBack {
   onClick: () => void;
 }
 
-withDefaults(
-  defineProps<{
-    title?: string;
-    subtitle?: string;
-    large?: boolean;
-    back?: PageHeaderBack;
-  }>(),
-  {
-    title: "",
-    large: false,
-  },
-);
+const {
+  title = "",
+  subtitle,
+  large = false,
+  back,
+} = defineProps<{
+  title?: string;
+  subtitle?: string;
+  large?: boolean;
+  back?: PageHeaderBack;
+}>();
 
 const host = useDesktopHost();
-const slots = useToolbarSlots();
+const { lead: leadSlot, end: endSlot } = useToolbarSlots();
 </script>
 
 <template>
   <template v-if="host !== null">
-    <Teleport v-if="back && slots.lead.value" :to="slots.lead.value">
+    <Teleport v-if="back && leadSlot" :to="leadSlot">
       <AppIconButton
         :aria-label="back.label"
         :title="back.label"
@@ -40,7 +39,7 @@ const slots = useToolbarSlots();
         <AppIcon name="arrow_back" :size="18" />
       </AppIconButton>
     </Teleport>
-    <Teleport v-if="$slots.actions && slots.end.value" :to="slots.end.value">
+    <Teleport v-if="$slots.actions && endSlot" :to="endSlot">
       <slot name="actions" />
     </Teleport>
   </template>

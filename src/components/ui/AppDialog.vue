@@ -1,79 +1,65 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from "vue";
+import { watch } from "vue";
 import { MiuixDialog } from "miuix-vue";
 
 import { acquireScrim, pushEscapeHandler } from "./overlay";
 import styles from "./AppDialog.module.css";
 
-const props = withDefaults(
-  defineProps<{
-    modelValue: boolean;
-    title?: string;
-    summary?: string;
-    closeOnClickModal?: boolean;
-    closeOnEscape?: boolean;
-    contentClass?: string;
-  }>(),
-  {
-    title: "",
-    summary: "",
-    closeOnClickModal: true,
-    closeOnEscape: true,
-  },
-);
+const {
+  title = "",
+  summary = "",
+  closeOnClickModal = true,
+  closeOnEscape = true,
+  contentClass,
+} = defineProps<{
+  title?: string;
+  summary?: string;
+  closeOnClickModal?: boolean;
+  closeOnEscape?: boolean;
+  contentClass?: string;
+}>();
+
+const open = defineModel<boolean>({ default: false });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   open: [];
   close: [];
 }>();
 
-let releaseScrim: (() => void) | null = null;
-let removeEscape: (() => void) | null = null;
-
-function cleanup() {
-  releaseScrim?.();
-  releaseScrim = null;
-  removeEscape?.();
-  removeEscape = null;
-}
+defineSlots<{
+  default?: (props: { close: () => void }) => unknown;
+}>();
 
 function requestClose() {
-  if (!props.modelValue) {
+  if (!open.value) {
     return;
   }
-  emit("update:modelValue", false);
+  open.value = false;
 }
 
 watch(
-  () => [props.modelValue, props.closeOnEscape] as const,
-  ([isOpen, allowEscape]) => {
-    cleanup();
+  () => [open.value, closeOnEscape] as const,
+  ([isOpen, allowEscape], _prev, onCleanup) => {
     if (!isOpen) {
       return;
     }
-    releaseScrim = acquireScrim("dialog");
-    if (allowEscape) {
-      removeEscape = pushEscapeHandler(requestClose);
-    }
+    const releaseScrim = acquireScrim("dialog");
+    const removeEscape = allowEscape ? pushEscapeHandler(requestClose) : null;
+    onCleanup(() => {
+      releaseScrim();
+      removeEscape?.();
+    });
   },
   { immediate: true },
 );
-
-onBeforeUnmount(cleanup);
-
-function onUpdateModelValue(value: boolean) {
-  emit("update:modelValue", value);
-}
 </script>
 
 <template>
   <MiuixDialog
-    :model-value="modelValue"
+    v-model="open"
     :title="title"
     :summary="summary"
     :close-on-click-modal="closeOnClickModal"
-    @update:model-value="onUpdateModelValue"
     @open="emit('open')"
     @close="emit('close')"
   >

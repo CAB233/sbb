@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, shallowRef, watch } from "vue";
 import { MiuixInput, MiuixSwitch } from "miuix-vue";
 
 import { formatRelativeTime } from "../../api/format";
@@ -10,83 +10,85 @@ import { useI18n } from "../../app/i18n";
 import { AppButton, AppDialog, AppField, AppIcon } from "../../components/ui";
 import styles from "../ProfileViews.module.css";
 
-const props = withDefaults(
-  defineProps<{
-    host: DesktopHost;
-    profile: DesktopProfile | null;
-    modelValue?: boolean;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+defineOptions({ inheritAttrs: false });
+
+const { host, profile } = defineProps<{
+  host: DesktopHost;
+  profile: DesktopProfile | null;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
 const { t, language } = useI18n();
 const now = useNow(60_000);
 
-const activeProfile = shallowRef<DesktopProfile | null>(props.profile);
-const name = ref(props.profile?.name ?? "");
-const remoteUrl = ref(props.profile?.remoteUrl ?? "");
-const autoUpdate = ref(props.profile?.autoUpdate ?? false);
-const interval = ref(String(props.profile?.autoUpdateIntervalMinutes ?? 60));
-const confirmingClose = ref(false);
-const busy = ref(false);
+const activeProfile = shallowRef<DesktopProfile | null>(profile);
+const name = shallowRef(profile?.name ?? "");
+const remoteUrl = shallowRef(profile?.remoteUrl ?? "");
+const autoUpdate = shallowRef(profile?.autoUpdate ?? false);
+const interval = shallowRef(String(profile?.autoUpdateIntervalMinutes ?? 60));
+const confirmingClose = shallowRef(false);
+const busy = shallowRef(false);
 
-function resetForm(profile: DesktopProfile) {
-  activeProfile.value = profile;
-  name.value = profile.name;
-  remoteUrl.value = profile.remoteUrl ?? "";
-  autoUpdate.value = profile.autoUpdate;
-  interval.value = String(profile.autoUpdateIntervalMinutes);
+let unmounted = false;
+onBeforeUnmount(() => {
+  unmounted = true;
+});
+
+function resetForm(nextProfile: DesktopProfile) {
+  activeProfile.value = nextProfile;
+  name.value = nextProfile.name;
+  remoteUrl.value = nextProfile.remoteUrl ?? "";
+  autoUpdate.value = nextProfile.autoUpdate;
+  interval.value = String(nextProfile.autoUpdateIntervalMinutes);
   confirmingClose.value = false;
   busy.value = false;
 }
 
 watch(
-  () => [props.modelValue, props.profile] as const,
-  ([open, profile], prev) => {
+  () => [model.value, profile] as const,
+  ([open, nextProfile], prev) => {
     const wasOpen = prev?.[0] ?? false;
     if (!open) {
       confirmingClose.value = false;
       return;
     }
-    if (profile === null) {
+    if (nextProfile === null) {
       return;
     }
-    if (!wasOpen || activeProfile.value === null || activeProfile.value.id !== profile.id) {
-      resetForm(profile);
+    if (!wasOpen || activeProfile.value === null || activeProfile.value.id !== nextProfile.id) {
+      resetForm(nextProfile);
     } else {
-      activeProfile.value = profile;
+      activeProfile.value = nextProfile;
     }
   },
   { immediate: true },
 );
 
-const isOpen = computed(() => props.modelValue && activeProfile.value !== null && props.profile !== null);
+const isOpen = computed(() => model.value && activeProfile.value !== null && profile !== null);
 
 const changed = computed(() => {
-  const profile = activeProfile.value;
-  if (profile === null) {
+  const current = activeProfile.value;
+  if (current === null) {
     return false;
   }
   return (
-    name.value.trim() !== profile.name ||
-    (profile.type === "remote" &&
-      (remoteUrl.value.trim() !== (profile.remoteUrl ?? "") ||
-        autoUpdate.value !== profile.autoUpdate ||
-        (Number(interval.value) || profile.autoUpdateIntervalMinutes) !==
-          profile.autoUpdateIntervalMinutes))
+    name.value.trim() !== current.name ||
+    (current.type === "remote" &&
+      (remoteUrl.value.trim() !== (current.remoteUrl ?? "") ||
+        autoUpdate.value !== current.autoUpdate ||
+        (Number(interval.value) || current.autoUpdateIntervalMinutes) !==
+          current.autoUpdateIntervalMinutes))
   );
 });
 
 function forceClose() {
   confirmingClose.value = false;
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 
@@ -105,31 +107,42 @@ function onDialogUpdate(next: boolean) {
 }
 
 function save() {
-  const profile = activeProfile.value;
-  if (profile === null || busy.value || !changed.value || name.value.trim() === "") {
+  const current = activeProfile.value;
+  if (current === null || busy.value || !changed.value || name.value.trim() === "") {
     return;
   }
+  const currentHost = host;
   busy.value = true;
-  props.host.profiles
-    .updateMetadata(profile.id, {
+  currentHost.profiles
+    .updateMetadata(current.id, {
       name: name.value.trim(),
-      remoteUrl: profile.type === "remote" ? remoteUrl.value.trim() : undefined,
+      remoteUrl: current.type === "remote" ? remoteUrl.value.trim() : undefined,
       autoUpdate: autoUpdate.value,
-      autoUpdateIntervalMinutes: Number(interval.value) || profile.autoUpdateIntervalMinutes,
+      autoUpdateIntervalMinutes: Number(interval.value) || current.autoUpdateIntervalMinutes,
     })
-    .then(forceClose)
-    .catch(showError)
+    .then(() => {
+      if (!unmounted) {
+        forceClose();
+      }
+    })
+    .catch((error: unknown) => {
+      if (!unmounted && host === currentHost) {
+        showError(error);
+      }
+    })
     .finally(() => {
-      busy.value = false;
+      if (!unmounted && host === currentHost) {
+        busy.value = false;
+      }
     });
 }
 
 function openContentWindow() {
-  const profile = activeProfile.value;
-  if (profile === null) {
+  const current = activeProfile.value;
+  if (current === null) {
     return;
   }
-  props.host.profileEditor.openWindow(profile.id, profile.type === "remote");
+  host.profileEditor.openWindow(current.id, current.type === "remote");
 }
 </script>
 

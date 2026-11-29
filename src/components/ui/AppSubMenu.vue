@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from "vue";
 
 import type { IconName } from "../iconPaths";
 import AppIcon from "./AppIcon.vue";
 import { injectSubMenuGroup } from "./subMenuGroup";
 import styles from "./AppSubMenu.module.css";
 
-defineProps<{
+const { label, icon } = defineProps<{
   label?: string;
   icon?: IconName;
 }>();
 
 const id = useId();
 const group = injectSubMenuGroup();
-const localOpen = ref(false);
-const panelRef = ref<HTMLDivElement | null>(null);
-const flipped = ref(false);
+const localOpen = shallowRef(false);
+const panelRef = useTemplateRef<HTMLDivElement>("panel");
+const flipped = shallowRef(false);
 
 const open = computed(() => (group ? group.openId.value === id : localOpen.value));
 
@@ -29,13 +29,19 @@ function setOpen(next: boolean) {
   }
 }
 
-watch(open, async (isOpen) => {
+watch(open, async (isOpen, _prev, onCleanup) => {
+  let active = true;
+  onCleanup(() => {
+    active = false;
+  });
+  flipped.value = false;
   if (!isOpen) {
-    flipped.value = false;
     return;
   }
-  flipped.value = false;
   await nextTick();
+  if (!active || !open.value) {
+    return;
+  }
   const panel = panelRef.value;
   if (!panel) {
     return;
@@ -87,7 +93,7 @@ function onToggleClick(event: MouseEvent) {
     </button>
     <div
       v-if="open"
-      ref="panelRef"
+      ref="panel"
       class="menu submenu-panel"
       :class="flipped && styles.submenuFlip"
       role="menu"

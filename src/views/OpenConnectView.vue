@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from "vue";
 import { MiuixCard, MiuixInput, MiuixSmallTitle } from "miuix-vue";
 
 import { formatRelativeTime, type DelayTone } from "../api/format";
@@ -19,6 +19,7 @@ import {
   DataLine,
   SecretInput,
   StateDot,
+  type SelectOption,
 } from "../components/ui";
 import type { OpenConnectAuthFormField } from "../gen/daemon/started_service_pb";
 import styles from "./OpenConnectView.module.css";
@@ -30,7 +31,7 @@ const STATE_TONES: Record<string, DelayTone> = {
   error: "bad",
 };
 
-const props = defineProps<{
+const { tag } = defineProps<{
   tag: string;
 }>();
 
@@ -41,15 +42,15 @@ const now = useNow(30_000);
 const status = useStream(() => api.value.openConnect);
 
 const endpoint = computed(() =>
-  status.value.data.endpoints.find((entry) => entry.endpointTag === props.tag),
+  status.value.data.endpoints.find((entry) => entry.endpointTag === tag),
 );
 const authChallenge = computed(() =>
   endpoint.value?.state === "auth-pending" ? endpoint.value.authChallenge : undefined,
 );
 
 const pageTitle = computed(() =>
-  status.value.data.endpoints.length > 1 && props.tag !== ""
-    ? `OpenConnect: ${props.tag}`
+  status.value.data.endpoints.length > 1 && tag !== ""
+    ? `OpenConnect: ${tag}`
     : "OpenConnect",
 );
 
@@ -80,7 +81,7 @@ watch(
   { immediate: true },
 );
 
-const browserBusy = ref(false);
+const browserBusy = shallowRef(false);
 let activeBrowserSessionID: string | null = null;
 let disposed = false;
 
@@ -96,9 +97,9 @@ onBeforeUnmount(() => {
   cancelActiveBrowserSession();
 });
 
-const formPhase = ref<"idle" | "submitting" | "submitted">("idle");
-const formValues = ref<Record<string, string>>({});
-const authFormRef = ref<HTMLFormElement | null>(null);
+const formPhase = shallowRef<"idle" | "submitting" | "submitted">("idle");
+const formValues = shallowRef<Record<string, string>>({});
+const authFormRef = useTemplateRef<HTMLFormElement>("authFormRef");
 
 function initialFieldValue(field: OpenConnectAuthFormField): string {
   if (field.kind !== "select") {
@@ -109,6 +110,21 @@ function initialFieldValue(field: OpenConnectAuthFormField): string {
     : (field.options[0]?.value ?? "");
 }
 
+const formFieldOptions = computed<Record<string, SelectOption<string>[]>>(() => {
+  const challenge = authChallenge.value;
+  if (challenge?.challenge.case !== "form") {
+    return {};
+  }
+  return Object.fromEntries(
+    challenge.challenge.value.fields
+      .filter((field) => field.kind === "select")
+      .map((field) => [
+        field.submissionKey,
+        field.options.map((option) => ({ value: option.value, label: option.label })),
+      ]),
+  );
+});
+
 const challengeKey = computed(() =>
   endpoint.value && authChallenge.value
     ? `${endpoint.value.endpointTag}:${authChallenge.value.id}`
@@ -117,7 +133,12 @@ const challengeKey = computed(() =>
 
 watch(
   challengeKey,
-  async () => {
+  async (_next, _prev, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
+
     cancelActiveBrowserSession();
     browserBusy.value = false;
     formPhase.value = "idle";
@@ -132,6 +153,9 @@ watch(
       const firstEmpty = fields.findIndex((field) => (initial[field.submissionKey] ?? "") === "");
       if (firstEmpty >= 0) {
         await nextTick();
+        if (cancelled) {
+          return;
+        }
         const fieldContainers = authFormRef.value?.querySelectorAll<HTMLElement>("[data-auth-field]");
         const target = fieldContainers?.[firstEmpty]?.querySelector<HTMLElement>(
           "input, button.select",
@@ -353,7 +377,7 @@ function submitForm() {
                       <AppSelect
                         :id="id"
                         :model-value="formValues[field.submissionKey] ?? ''"
-                        :options="field.options.map((o) => ({ value: o.value, label: o.label }))"
+                        :options="formFieldOptions[field.submissionKey] ?? []"
                         :disabled="formPhase === 'submitting'"
                         @update:model-value="setFieldValue(field.submissionKey, $event)"
                       />

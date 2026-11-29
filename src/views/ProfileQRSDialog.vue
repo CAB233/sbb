@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { appendFileHeaderMetaToBuffer, blockToBinary, createEncoder } from "luby-transform";
 import { MiuixSlider } from "miuix-vue";
 
@@ -19,33 +19,31 @@ const SLICE_MIN = 100;
 const SLICE_MAX = 1500;
 const SLICE_STEP = 100;
 
-const props = withDefaults(
-  defineProps<{
-    host: DesktopHost;
-    profile: DesktopProfile | null;
-    modelValue?: boolean;
-  }>(),
-  {
-    modelValue: true,
-  },
-);
+const { host, profile } = defineProps<{
+  host: DesktopHost;
+  profile: DesktopProfile | null;
+}>();
+
+const model = defineModel<boolean>({ default: true });
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
   close: [];
 }>();
 
 const { t, language } = useI18n();
 const payload = shallowRef<Uint8Array | null>(null);
-const fps = ref(DEFAULT_FPS);
-const sliceSize = ref(DEFAULT_SLICE_SIZE);
-const frame = ref<string | null>(null);
+const fountain = shallowRef<ReturnType<ReturnType<typeof createEncoder>["fountain"]> | null>(
+  null,
+);
+const fps = shallowRef(DEFAULT_FPS);
+const sliceSize = shallowRef(DEFAULT_SLICE_SIZE);
+const frame = shallowRef<string | null>(null);
 
-const isOpen = computed(() => props.modelValue && props.profile !== null);
+const isOpen = computed(() => model.value && profile !== null);
 const isRtl = computed(() => language.value === "fa");
 
 function closeDialog() {
-  emit("update:modelValue", false);
+  model.value = false;
   emit("close");
 }
 
@@ -56,13 +54,13 @@ function onDialogUpdate(next: boolean) {
 }
 
 watch(
-  [isOpen, () => props.host, () => props.profile?.id ?? null],
-  ([open, host], _prev, onCleanup) => {
-    if (!open || props.profile === null) {
+  [isOpen, () => host, () => profile?.id ?? null],
+  ([open, currentHost], _prev, onCleanup) => {
+    if (!open || profile === null) {
       payload.value = null;
       return;
     }
-    const currentProfile = props.profile;
+    const currentProfile = profile;
     payload.value = null;
     frame.value = null;
     fps.value = DEFAULT_FPS;
@@ -73,7 +71,7 @@ watch(
       stale = true;
     });
 
-    host.profiles
+    currentHost.profiles
       .encodeData(currentProfile.id)
       .then((data) => {
         if (!stale) {
@@ -93,33 +91,42 @@ watch(
   { immediate: true },
 );
 
-const fountain = computed(() =>
-  payload.value === null ? null : createEncoder(payload.value, sliceSize.value).fountain(),
+watch(
+  [isOpen, payload, sliceSize],
+  ([open, currentPayload, currentSliceSize]) => {
+    fountain.value =
+      open && currentPayload !== null
+        ? createEncoder(currentPayload, currentSliceSize).fountain()
+        : null;
+  },
+  { immediate: true },
 );
 
-watchEffect((onCleanup) => {
-  const currentFountain = fountain.value;
-  const currentFps = fps.value;
-  if (!isOpen.value || currentFountain === null) {
-    return;
-  }
-  const nextFrame = () => {
-    const result = currentFountain.next();
-    if (result.done) {
+watch(
+  [isOpen, fountain, fps],
+  ([open, currentFountain, currentFps], _prev, onCleanup) => {
+    if (!open || currentFountain === null) {
       return;
     }
-    let raw = "";
-    for (const byte of blockToBinary(result.value)) {
-      raw += String.fromCharCode(byte);
-    }
-    frame.value = QRS_URL_PREFIX + btoa(raw);
-  };
-  nextFrame();
-  const timer = window.setInterval(nextFrame, 1000 / currentFps);
-  onCleanup(() => {
-    window.clearInterval(timer);
-  });
-});
+    const nextFrame = () => {
+      const result = currentFountain.next();
+      if (result.done) {
+        return;
+      }
+      let raw = "";
+      for (const byte of blockToBinary(result.value)) {
+        raw += String.fromCharCode(byte);
+      }
+      frame.value = QRS_URL_PREFIX + btoa(raw);
+    };
+    nextFrame();
+    const timer = window.setInterval(nextFrame, 1000 / currentFps);
+    onCleanup(() => {
+      window.clearInterval(timer);
+    });
+  },
+  { immediate: true },
+);
 
 function adjustSlider(
   event: KeyboardEvent,
