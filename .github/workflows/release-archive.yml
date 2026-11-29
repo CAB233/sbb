@@ -42,21 +42,19 @@ jobs:
         with:
           submodules: true
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
+      - uses: nubjs/setup-nub@v0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: nub install --frozen-lockfile
 
       - name: Generate assets
-        run: pnpm generate
+        run: nub run generate
 
       - name: Build dashboard (${{ matrix.variant }})
-        run: pnpm run ${{ matrix.script }}
+        run: nub run ${{ matrix.script }}
 
       - name: Verify font assets (${{ matrix.variant }})
         env:

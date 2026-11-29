@@ -12,14 +12,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: nubjs/setup-nub@v0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm generate
-      - run: pnpm lint
-      - run: pnpm lint:css
-      - run: pnpm test
-      - run: pnpm build
+      - run: nub install --frozen-lockfile
+      - run: nub run generate
+      - run: nub run lint
+      - run: nub run lint:css
+      - run: nub run test
+      - run: nub run build
