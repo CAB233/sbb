@@ -1,7 +1,5 @@
 @import "misans/lib/Normal/MiSans-Regular.min.css";
-@import "misans/lib/Normal/MiSans-Medium.min.css";
 @import "misans/lib/Normal/MiSans-Demibold.min.css";
-@import "misans/lib/Normal/MiSans-Bold.min.css";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
@@ -14,6 +12,6 @@
 }
 
 :root {
-  --font-sans: "MiSans", -apple-system, blinkmacsystemfont, "PingFang SC", "PingFang TC", "Noto Sans SC", "Noto Sans TC", "Segoe UI", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", menlo, consolas, "Apple Color Emoji", "Noto Color Emoji", monospace;
+  --font-sans: "MiSans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
 }

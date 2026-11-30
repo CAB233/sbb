@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, shallowRef, type ComputedRef } from "vue";
+import type { ExtendedIcon } from "miuix-vue/icons";
 
 import type { Translate } from "./i18n";
-import type { IconName } from "../components/iconPaths";
 import { SSH_DEFAULT_TERMINAL_TYPE, SSH_DEFAULT_USERNAME } from "../lib/tailscaleSSH";
 import {
   crashReportFileDisplayName,
@@ -54,7 +54,7 @@ export type Route =
 export interface NavDestination {
   page: string;
   label: string;
-  icon: IconName;
+  icon: ExtendedIcon;
   active: boolean;
   showTaildropBadge?: boolean;
 }

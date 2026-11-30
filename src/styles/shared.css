@@ -235,19 +235,31 @@ a.menu-item {
 
 /* Miuix Page Layout */
 .page {
+  --page-pad-x: var(--space-24);
+  --page-pad-top: var(--space-20);
+  --page-inner-max: calc(var(--content-max-width) - var(--space-24) * 2);
+
+  display: grid;
+  grid-template-columns:
+    minmax(var(--page-pad-x), 1fr)
+    minmax(0, var(--page-inner-max))
+    minmax(var(--page-pad-x), 1fr);
+  align-content: start;
   width: 100%;
-  max-width: var(--content-max-width);
-  padding: var(--space-20) var(--space-24) var(--space-48);
-  margin: 0 auto;
+  padding: var(--page-pad-top) 0 var(--space-48);
   animation: page-in 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.page > * {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .page-full {
   display: flex;
   flex-direction: column;
-  max-width: none;
   height: 100%;
-  padding-bottom: var(--space-20);
+  padding: var(--page-pad-top) var(--page-pad-x) var(--space-20);
   animation-name: fade-in;
 }
 
@@ -290,14 +302,28 @@ a.menu-item {
 }
 
 /* Miuix Frosted Sticky Top Bar (Web) */
-.miuix-top-bar {
+.m-top-app-bar.miuix-top-bar {
   position: sticky;
   top: 0;
   z-index: var(--z-topbar);
-  margin: calc(var(--space-20) * -1) calc(var(--space-24) * -1) var(--space-16);
+  grid-column: 1 / -1;
+  width: auto;
+  margin: calc(var(--page-pad-top) * -1) 0 var(--space-16);
   background: var(--surface-bar);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
+}
+
+.page-full > .m-top-app-bar.miuix-top-bar {
+  margin-inline: calc(var(--page-pad-x) * -1);
+}
+
+.page:not(.page-full) > .m-top-app-bar.miuix-top-bar .m-top-app-bar__row,
+.page:not(.page-full) > .m-top-app-bar.miuix-top-bar .m-top-app-bar__bottom,
+.page:not(.page-full) > .m-top-app-bar.miuix-top-bar .m-top-app-bar__large {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
 }
 
 /* Miuix Cards & Grouped Sections */
@@ -1376,15 +1402,18 @@ button.settings-row:focus-visible {
 
 @media (max-width: 720px) {
   .page {
-    padding: var(--space-12) var(--space-12) calc(var(--mobile-nav-height) + var(--space-24) + env(safe-area-inset-bottom, 0px));
+    --page-pad-x: var(--space-12);
+    --page-pad-top: var(--space-12);
+
+    padding: var(--page-pad-top) 0 calc(var(--mobile-nav-height) + var(--space-24) + env(safe-area-inset-bottom, 0px));
   }
 
   .page-full {
-    padding-bottom: calc(var(--mobile-nav-height) + var(--space-12) + env(safe-area-inset-bottom, 0px));
+    padding: var(--page-pad-top) var(--page-pad-x) calc(var(--mobile-nav-height) + var(--space-12) + env(safe-area-inset-bottom, 0px));
   }
 
-  .miuix-top-bar {
-    margin: calc(var(--space-12) * -1) calc(var(--space-12) * -1) var(--space-12);
+  .m-top-app-bar.miuix-top-bar {
+    margin-bottom: var(--space-12);
   }
 
   .page-title {

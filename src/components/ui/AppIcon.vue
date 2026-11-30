@@ -15,9 +15,12 @@ import {
   FavoritesFill,
   Filter,
   Folder,
+  GridView,
   Hide,
   Info,
+  Link,
   More,
+  Notes,
   Ok,
   Pause,
   Play,
@@ -42,6 +45,7 @@ const MIUIX_ICON_MAP: Partial<Record<IconName, ExtendedIcon>> = {
   check: Ok,
   close: Close,
   content_copy: Copy,
+  dashboard: GridView,
   delete: Delete,
   download: Download,
   edit: Edit,
@@ -59,7 +63,9 @@ const MIUIX_ICON_MAP: Partial<Record<IconName, ExtendedIcon>> = {
   search: Search,
   settings: Settings,
   share: Share,
+  swap_vert: Link,
   sync: Refresh,
+  text_snippet: Notes,
   tune: Tune,
   undo: Undo,
   upload: UploadCloud,
@@ -67,20 +73,27 @@ const MIUIX_ICON_MAP: Partial<Record<IconName, ExtendedIcon>> = {
   visibility_off: Hide,
 };
 
-const props = withDefaults(
-  defineProps<{
-    name: IconName;
-    size?: number;
-    color?: string;
-    weight?: MiuixIconWeight;
-  }>(),
-  {
-    size: 16,
-    weight: "regular",
-  },
+const {
+  name,
+  icon,
+  size = 16,
+  color,
+  weight = "regular",
+} = defineProps<{
+  name?: IconName;
+  icon?: ExtendedIcon;
+  size?: number;
+  color?: string;
+  weight?: MiuixIconWeight;
+}>();
+
+const miuixIcon = computed<ExtendedIcon | undefined>(
+  () => icon ?? (name !== undefined ? MIUIX_ICON_MAP[name] : undefined),
 );
 
-const miuixIcon = computed(() => MIUIX_ICON_MAP[props.name]);
+const fallbackPath = computed<string | undefined>(() =>
+  miuixIcon.value === undefined && name !== undefined ? ICON_PATHS[name] : undefined,
+);
 </script>
 
 <template>
@@ -92,8 +105,12 @@ const miuixIcon = computed(() => MIUIX_ICON_MAP[props.name]);
     :weight="weight"
     aria-hidden="true"
   >
-    <svg v-if="!miuixIcon" viewBox="0 0 24 24" aria-hidden="true">
-      <path :d="ICON_PATHS[name]" />
+    <svg
+      v-if="fallbackPath !== undefined"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path :d="fallbackPath" />
     </svg>
   </MiuixIcon>
 </template>

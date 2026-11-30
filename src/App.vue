@@ -8,6 +8,7 @@ import "./styles/globals.css";
 import "./styles/shared.css";
 
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch, watchEffect } from "vue";
+import { Folder, GridView, Link, Notes, Settings, Tune } from "miuix-vue/icons";
 
 import {
   loadServersState,
@@ -625,28 +626,28 @@ const navDestinations = computed<NavDestination[]>(() => {
       items.push({
         page: "overview",
         label: t("Overview"),
-        icon: "dashboard",
+        icon: GridView,
         active: page === "overview",
       });
       if (hasGroups.value) {
         items.push({
           page: "groups",
           label: t("Groups"),
-          icon: "folder",
+          icon: Folder,
           active: page === "groups",
         });
       }
       items.push({
         page: "connections",
         label: t("Connections"),
-        icon: "swap_vert",
+        icon: Link,
         active: page === "connections",
       });
     } else {
       items.push({
         page: "overview",
         label: t("Dashboard"),
-        icon: "dashboard",
+        icon: GridView,
         active: page === "overview",
       });
     }
@@ -654,14 +655,14 @@ const navDestinations = computed<NavDestination[]>(() => {
     items.push({
       page: "overview",
       label: t("Overview"),
-      icon: "dashboard",
+      icon: GridView,
       active: page === "overview",
     });
     if (hasGroups.value) {
       items.push({
         page: "groups",
         label: t("Groups"),
-        icon: "folder",
+        icon: Folder,
         active: page === "groups",
       });
     }
@@ -669,7 +670,7 @@ const navDestinations = computed<NavDestination[]>(() => {
       items.push({
         page: "connections",
         label: t("Connections"),
-        icon: "swap_vert",
+        icon: Link,
         active: page === "connections",
       });
     }
@@ -679,20 +680,20 @@ const navDestinations = computed<NavDestination[]>(() => {
     {
       page: "logs",
       label: t("Logs"),
-      icon: "text_snippet",
+      icon: Notes,
       active: page === "logs",
     },
     {
       page: "tools",
       label: t("Tools"),
-      icon: "terminal",
+      icon: Tune,
       active: page.startsWith("tools"),
       showTaildropBadge: showTaildropBadge.value,
     },
     {
       page: "settings",
       label: t("Settings"),
-      icon: "settings",
+      icon: Settings,
       active: page.startsWith("settings"),
     },
   );

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { MiuixArrowPreference, MiuixCard, MiuixSmallTitle, MiuixText } from "miuix-vue";
+import {
+  Backup,
+  ConvertFile,
+  File,
+  Info,
+  ScreenMirroring,
+  Tune,
+} from "miuix-vue/icons";
 
 import { navigate } from "../../app/context";
 import { useDesktopHost, useLocalDesktopHost } from "../../app/desktop";
@@ -42,7 +50,7 @@ const sourceUrl = computed(() =>
           @click="navigate('settings/preferences')"
         >
           <template #start>
-            <AppIcon name="tune" :size="20" />
+            <AppIcon :icon="Tune" :size="20" color="var(--text-secondary)" />
           </template>
         </MiuixArrowPreference>
 
@@ -52,7 +60,7 @@ const sourceUrl = computed(() =>
           @click="navigate('settings/app')"
         >
           <template #start>
-            <AppIcon name="info" :size="20" />
+            <AppIcon :icon="Info" :size="20" color="var(--text-secondary)" />
           </template>
         </MiuixArrowPreference>
 
@@ -62,7 +70,7 @@ const sourceUrl = computed(() =>
           @click="navigate('settings/core')"
         >
           <template #start>
-            <AppIcon name="memory" :size="20" />
+            <AppIcon :icon="Backup" :size="20" color="var(--text-secondary)" />
           </template>
         </MiuixArrowPreference>
 
@@ -71,7 +79,7 @@ const sourceUrl = computed(() =>
           @click="navigate('settings/servers')"
         >
           <template #start>
-            <AppIcon name="dns" :size="20" />
+            <AppIcon :icon="ScreenMirroring" :size="20" color="var(--text-secondary)" />
           </template>
         </MiuixArrowPreference>
       </MiuixCard>
@@ -89,7 +97,7 @@ const sourceUrl = computed(() =>
           >
             <div class="m-basic-component__row">
               <div class="m-basic-component__start">
-                <AppIcon name="description" :size="20" />
+                <AppIcon :icon="File" :size="20" color="var(--text-secondary)" />
               </div>
               <div class="m-basic-component__center">
                 <MiuixText type="headline1" weight="medium" color="var(--m-color-on-background)">
@@ -98,7 +106,11 @@ const sourceUrl = computed(() =>
               </div>
               <div class="m-basic-component__end">
                 <span class="m-arrow-preference__chevron">
-                  <AppIcon name="keyboard_arrow_right" :size="18" />
+                  <AppIcon
+                    name="keyboard_arrow_right"
+                    :size="18"
+                    color="var(--m-color-on-surface-variant-actions)"
+                  />
                 </span>
               </div>
             </div>
@@ -114,7 +126,7 @@ const sourceUrl = computed(() =>
           >
             <div class="m-basic-component__row">
               <div class="m-basic-component__start">
-                <AppIcon name="code" :size="20" />
+                <AppIcon :icon="ConvertFile" :size="20" color="var(--text-secondary)" />
               </div>
               <div class="m-basic-component__center">
                 <MiuixText type="headline1" weight="medium" color="var(--m-color-on-background)">
@@ -123,7 +135,11 @@ const sourceUrl = computed(() =>
               </div>
               <div class="m-basic-component__end">
                 <span class="m-arrow-preference__chevron">
-                  <AppIcon name="keyboard_arrow_right" :size="18" />
+                  <AppIcon
+                    name="keyboard_arrow_right"
+                    :size="18"
+                    color="var(--m-color-on-surface-variant-actions)"
+                  />
                 </span>
               </div>
             </div>

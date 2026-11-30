@@ -41,8 +41,9 @@ function selectIndex(index: number) {
         <span :class="styles.mobileNavIcon">
           <AppIcon
             v-if="destinations[index]"
-            :name="destinations[index].icon"
+            :icon="destinations[index].icon"
             :size="22"
+            :weight="destinations[index].active ? 'medium' : 'regular'"
           />
           <span
             v-if="destinations[index]?.showTaildropBadge"

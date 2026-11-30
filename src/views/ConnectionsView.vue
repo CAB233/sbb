@@ -24,21 +24,17 @@ import { useI18n, type MessageKey } from "../app/i18n";
 import PageHeader from "../components/PageHeader.vue";
 import StreamStates from "../components/StreamStates.vue";
 import {
-  AdaptiveSegmented,
   AppButton,
   AppIcon,
   AppMenu,
   AppMenuItem,
   AppMenuLabel,
-  AppSelect,
   Badge,
   CopyValue,
   DataLine,
   DetailSection,
   DetailShell,
   SearchInput,
-  type SegmentedOption,
-  type SelectOption,
 } from "../components/ui";
 import styles from "./ConnectionsView.module.css";
 
@@ -143,24 +139,9 @@ const sortMode = shallowRef<ConnectionSortMode>(loadConnectionSortMode());
 const search = shallowRef("");
 const detailId = shallowRef<string | null>(null);
 
-const localizedStateOptions = computed<SegmentedOption[]>(() =>
-  STATE_OPTIONS.map((option) => ({
-    value: option.value,
-    label: t(option.label),
-  })),
-);
-
-const localizedSortOptions = computed<SelectOption<ConnectionSortMode>[]>(() =>
-  SORT_OPTIONS.map((option) => ({
-    value: option.value,
-    label: t(option.label),
-  })),
-);
-
-function setStateFilter(next: string) {
-  const value = next as ConnectionStateFilter;
-  stateFilter.value = value;
-  saveConnectionStateFilter(value);
+function setStateFilter(next: ConnectionStateFilter) {
+  stateFilter.value = next;
+  saveConnectionStateFilter(next);
 }
 
 function setSortMode(next: ConnectionSortMode) {
@@ -304,22 +285,6 @@ function closeDetailConnection() {
 
     <div :class="styles.controls">
       <SearchInput v-model="search" />
-      <div :class="styles.filterBar">
-        <div :class="styles.stateSegmented">
-          <AdaptiveSegmented
-            :options="localizedStateOptions"
-            :model-value="stateFilter"
-            @update:model-value="setStateFilter"
-          />
-        </div>
-        <AppSelect
-          inline
-          :options="localizedSortOptions"
-          :model-value="sortMode"
-          :aria-label="t('Sort By')"
-          @update:model-value="setSortMode"
-        />
-      </div>
     </div>
 
     <StreamStates

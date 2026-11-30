@@ -75,7 +75,10 @@ function onManageServers() {
       :aria-label="t('Servers')"
       @click="sheetOpen = true"
     >
-      <StateDot :tone="reachable ? 'good' : undefined" />
+      <StateDot
+        :tone="reachable ? 'good' : undefined"
+        :class="styles.serverSheetDot"
+      />
       <span :class="styles.mobileServerPillName">
         {{ serverDisplayName(activeServer) }}
       </span>
@@ -100,31 +103,41 @@ function onManageServers() {
           name="power_settings_new"
           :size="14"
         />
-        <span>{{ t("Uptime") }}</span>
+        <span :class="styles.serverSheetUptimeLabel">{{ t("Uptime") }}</span>
         <span :class="styles.serverSheetUptimeValue">{{ uptimeText }}</span>
       </div>
 
-      <div class="nav-list">
+      <div :class="styles.serverSheetList">
         <button
           v-for="server in serversState.servers"
           :key="server.id"
           type="button"
-          class="nav-row"
-          :class="server.id === serversState.activeId && styles.serverSheetRowActive"
+          :class="[
+            styles.serverSheetRow,
+            server.id === serversState.activeId && styles.serverSheetRowActive,
+          ]"
           @click="onSelectServer(server.id)"
         >
-          <StateDot
-            v-if="server.id === serversState.activeId"
-            :tone="reachable ? 'good' : undefined"
-          />
-          <AppIcon
-            v-else
-            name="dns"
-            :size="16"
-          />
+          <span :class="styles.serverSheetLeading">
+            <StateDot
+              v-if="server.id === serversState.activeId"
+              :tone="reachable ? 'good' : undefined"
+              :class="styles.serverSheetDot"
+            />
+            <AppIcon
+              v-else
+              name="dns"
+              :size="16"
+            />
+          </span>
           <span :class="styles.serverSheetInfo">
-            <span class="server-row-name">{{ serverDisplayName(server) }}</span>
-            <span class="server-row-url">{{ server.url }}</span>
+            <span :class="styles.serverSheetName">{{ serverDisplayName(server) }}</span>
+            <span
+              v-if="server.url !== ''"
+              :class="styles.serverSheetUrl"
+            >
+              {{ server.url }}
+            </span>
           </span>
           <AppIcon
             v-if="server.id === serversState.activeId"

@@ -120,7 +120,18 @@ export function usePopoverPosition(
         if (!event.target.contains(anchor)) {
           return;
         }
-        onDismiss();
+        const rect = anchor.getBoundingClientRect();
+        if (
+          (rect.width === 0 && rect.height === 0) ||
+          rect.bottom <= 0 ||
+          rect.top >= window.innerHeight ||
+          rect.right <= 0 ||
+          rect.left >= window.innerWidth
+        ) {
+          onDismiss();
+          return;
+        }
+        position();
       };
       const onResize = () => position();
       window.addEventListener("scroll", onScroll, true);

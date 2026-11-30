@@ -90,8 +90,9 @@ function onManageServers() {
       @click="navigate(item.page)"
     >
       <AppIcon
-        :name="item.icon"
+        :icon="item.icon"
         :size="18"
+        :weight="item.active ? 'medium' : 'regular'"
       />
       <span :class="styles.navItemLabel">{{ item.label }}</span>
       <TaildropNavBadge v-if="item.showTaildropBadge" />

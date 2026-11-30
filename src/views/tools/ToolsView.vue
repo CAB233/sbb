@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed, shallowRef, watchEffect } from "vue";
 import { MiuixArrowPreference, MiuixCard, MiuixDivider, MiuixSmallTitle } from "miuix-vue";
+import {
+  Backup,
+  Lock,
+  MindMap,
+  Replace,
+  Report,
+  ScreenMirroring,
+  SearchDevice,
+  Timer,
+  type ExtendedIcon,
+} from "miuix-vue/icons";
 
 import { useStream } from "../../api/stream";
 import { useSupportsCapability } from "../../app/capabilities";
@@ -15,7 +26,6 @@ import {
   Badge,
   ContextMenuPopover,
   useContextMenu,
-  type IconName,
 } from "../../components/ui";
 import {
   ServiceStatus_Type,
@@ -79,7 +89,7 @@ const {
 interface EndpointRowItem {
   key: string;
   kind: "tailscale" | "openconnect" | "openvpn";
-  icon: IconName;
+  icon: ExtendedIcon;
   title: string;
   path: string;
   endpoint?: TailscaleEndpointStatus;
@@ -95,7 +105,7 @@ const endpointItems = computed<EndpointRowItem[]>(() => {
     items.push({
       key: `tailscale/${endpoint.endpointTag}`,
       kind: "tailscale",
-      icon: "hub",
+      icon: MindMap,
       title:
         tsEndpoints.length > 1 && endpoint.endpointTag !== ""
           ? t("Tailscale: {tag}", { tag: endpoint.endpointTag })
@@ -110,7 +120,7 @@ const endpointItems = computed<EndpointRowItem[]>(() => {
       items.push({
         key: `openconnect/${endpoint.endpointTag}`,
         kind: "openconnect",
-        icon: "route",
+        icon: Lock,
         title:
           ocEndpoints.length > 1 && endpoint.endpointTag !== ""
             ? `OpenConnect: ${endpoint.endpointTag}`
@@ -123,7 +133,7 @@ const endpointItems = computed<EndpointRowItem[]>(() => {
       items.push({
         key: `openvpn/${endpoint.endpointTag}`,
         kind: "openvpn",
-        icon: "route",
+        icon: Lock,
         title:
           ovpnEndpoints.length > 1 && endpoint.endpointTag !== ""
             ? `OpenVPN: ${endpoint.endpointTag}`
@@ -239,7 +249,7 @@ watchEffect((onCleanup) => {
               @click.capture="contextMenuTriggerAttrs.onClickCapture"
             >
               <template #start>
-                <AppIcon :name="item.icon" :size="18" :class="styles.statusIcon" />
+                <AppIcon :icon="item.icon" :size="20" :class="styles.statusIcon" />
               </template>
               <template v-if="item.endpoint" #end>
                 <Badge v-if="hasFailedSend(item.endpoint.endpointTag)" tone="danger">!</Badge>
@@ -266,7 +276,7 @@ watchEffect((onCleanup) => {
               @click="navigate(`tools/usbip/${encodeURIComponent(server.serverTag)}`)"
             >
               <template #start>
-                <AppIcon name="usb" :size="18" :class="styles.statusIcon" />
+                <AppIcon :icon="ScreenMirroring" :size="20" :class="styles.statusIcon" />
               </template>
             </MiuixArrowPreference>
           </template>
@@ -281,13 +291,13 @@ watchEffect((onCleanup) => {
             @click="navigate('tools/network-quality')"
           >
             <template #start>
-              <AppIcon name="network_check" :size="18" :class="styles.statusIcon" />
+              <AppIcon :icon="SearchDevice" :size="20" :class="styles.statusIcon" />
             </template>
           </MiuixArrowPreference>
           <MiuixDivider />
           <MiuixArrowPreference :title="t('STUN Test')" @click="navigate('tools/stun')">
             <template #start>
-              <AppIcon name="swap_horiz" :size="18" :class="styles.statusIcon" />
+              <AppIcon :icon="Replace" :size="20" :class="styles.statusIcon" />
             </template>
           </MiuixArrowPreference>
         </MiuixCard>
@@ -301,7 +311,7 @@ watchEffect((onCleanup) => {
             @click="navigate('tools/crash-reports')"
           >
             <template #start>
-              <AppIcon name="bug_report" :size="18" :class="styles.statusIcon" />
+              <AppIcon :icon="Report" :size="20" :class="styles.statusIcon" />
             </template>
             <template v-if="crashUnreadCount > 0" #end>
               <span class="nav-row-detail">{{ crashUnreadCount }}</span>
@@ -310,7 +320,7 @@ watchEffect((onCleanup) => {
           <MiuixDivider />
           <MiuixArrowPreference :title="t('OOM Report')" @click="navigate('tools/oom-reports')">
             <template #start>
-              <AppIcon name="memory" :size="18" :class="styles.statusIcon" />
+              <AppIcon :icon="Backup" :size="20" :class="styles.statusIcon" />
             </template>
             <template v-if="oomUnreadCount > 0" #end>
               <span class="nav-row-detail">{{ oomUnreadCount }}</span>
@@ -322,7 +332,7 @@ watchEffect((onCleanup) => {
             @click="navigate('tools/power-reports')"
           >
             <template #start>
-              <AppIcon name="bolt" :size="18" :class="styles.statusIcon" />
+              <AppIcon :icon="Timer" :size="20" :class="styles.statusIcon" />
             </template>
             <template v-if="powerUnreadCount > 0" #end>
               <span class="nav-row-detail">{{ powerUnreadCount }}</span>
