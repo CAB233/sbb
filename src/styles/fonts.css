@@ -12,6 +12,6 @@
 }
 
 :root {
-  --font-sans: "MiSans", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-sans: "MiSans", system-ui, -apple-system, blinkmacsystemfont, "PingFang SC", "PingFang TC", "Noto Sans SC", "Noto Sans TC", "Segoe UI", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", menlo, consolas, "Apple Color Emoji", "Noto Color Emoji", monospace;
 }

@@ -777,25 +777,16 @@ input.input,
 }
 
 .select {
-  padding-inline-end: var(--space-32);
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
-  background-image: var(--select-arrow);
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 16px;
-}
-
-[dir="rtl"] .select {
-  background-position: left 12px center;
 }
 
 .select.inline {
   width: auto;
   min-width: 136px;
   min-height: var(--control-height);
-  padding-inline: var(--space-12) var(--space-28);
+  padding-inline: var(--space-12);
   font-size: var(--text-base);
   border-radius: var(--radius-control);
 }
@@ -816,8 +807,14 @@ input.input,
 
 button.select {
   display: inline-flex;
+  gap: var(--space-8);
   align-items: center;
   text-align: start;
+}
+
+.select-chevron {
+  flex-shrink: 0;
+  color: var(--text-faint);
 }
 
 button.select[aria-expanded="true"] {

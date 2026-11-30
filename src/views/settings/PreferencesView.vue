@@ -27,7 +27,7 @@ const { t } = useI18n();
       <MiuixCard :class="styles.groupCard">
         <MiuixBasicComponent :title="t('Appearance')">
           <template #start>
-            <AppIcon name="brightness_auto" :size="18" />
+            <AppIcon name="brightness_auto" :size="20" color="var(--text-secondary)" />
           </template>
           <template #end>
             <div :class="styles.controlEnd">
@@ -38,7 +38,7 @@ const { t } = useI18n();
 
         <MiuixBasicComponent :title="t('Theme')">
           <template #start>
-            <AppIcon name="palette" :size="18" />
+            <AppIcon name="palette" :size="20" color="var(--text-secondary)" />
           </template>
           <template #end>
             <div :class="styles.controlEnd">
@@ -49,7 +49,7 @@ const { t } = useI18n();
 
         <MiuixBasicComponent :title="t('Language')">
           <template #start>
-            <AppIcon name="language" :size="18" />
+            <AppIcon name="language" :size="20" color="var(--text-secondary)" />
           </template>
           <template #end>
             <div :class="styles.controlEnd">
@@ -67,7 +67,7 @@ const { t } = useI18n();
             @click="navigate('settings/preferences/terminal')"
           >
             <template #start>
-              <AppIcon name="terminal" :size="18" />
+              <AppIcon name="terminal" :size="20" color="var(--text-secondary)" />
             </template>
           </MiuixArrowPreference>
         </MiuixCard>

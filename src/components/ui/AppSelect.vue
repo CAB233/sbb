@@ -114,6 +114,7 @@ function onKeyDown(event: KeyboardEvent) {
         </slot>
         <template v-else>{{ placeholder }}</template>
       </span>
+      <AppIcon name="unfold_more" :size="13" class="select-chevron" />
     </button>
 
     <Teleport to="body">
