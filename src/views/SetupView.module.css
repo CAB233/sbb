@@ -1,8 +1,6 @@
 .setup-submit {
   width: 100%;
-  min-height: 44px;
   margin-top: var(--space-10);
-  font-size: var(--text-md);
 }
 
 .setup-footer {

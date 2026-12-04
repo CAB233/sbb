@@ -1,3 +1,28 @@
 .submenu-flip:global(.menu.submenu-panel) {
   inset-inline: 100% auto;
 }
+
+.submenu-inline:global(.menu.submenu-panel) {
+  position: static;
+  inset: auto;
+  width: 100%;
+  min-width: 0;
+  max-height: min(45dvh, 260px);
+  padding: var(--space-4);
+  margin-top: var(--space-4);
+  overflow-y: auto;
+  background: var(--inset);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: none;
+  animation: none;
+}
+
+.arrow-expanded {
+  transform: rotate(90deg);
+  transition: transform var(--transition-fast);
+}
+
+:global([dir="rtl"]) .arrow-expanded {
+  transform: rotate(-90deg);
+}

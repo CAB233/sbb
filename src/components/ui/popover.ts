@@ -86,6 +86,7 @@ export function usePopoverPosition(
     } else {
       menu.classList.remove("open-up");
     }
+    top = clampToViewport(top, menuRect.height, window.innerHeight);
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   };
@@ -136,9 +137,16 @@ export function usePopoverPosition(
       const onResize = () => position();
       window.addEventListener("scroll", onScroll, true);
       window.addEventListener("resize", onResize);
+      const menuEl = toValue(menuRef);
+      let resizeObserver: ResizeObserver | null = null;
+      if (menuEl && typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => position());
+        resizeObserver.observe(menuEl);
+      }
       removeListeners = () => {
         window.removeEventListener("scroll", onScroll, true);
         window.removeEventListener("resize", onResize);
+        resizeObserver?.disconnect();
       };
     },
     { immediate: true },

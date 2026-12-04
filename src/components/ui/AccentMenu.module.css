@@ -1,5 +1,9 @@
-.trigger {
+.trigger:global(.m-button) {
   justify-content: flex-start;
+  min-height: var(--control-height);
+  padding: var(--space-6) var(--space-12);
+  font-size: var(--text-base);
+  border-radius: var(--radius-control);
 }
 
 .trigger-icon {

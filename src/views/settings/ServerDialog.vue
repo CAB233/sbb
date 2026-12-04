@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
+import { MiuixInput } from "miuix-vue";
 
 import { createServerId, normalizeServerUrl, type Server } from "../../api/config";
 import { useI18n } from "../../app/i18n";
@@ -84,25 +85,11 @@ function onDelete() {
   >
     <form @submit.prevent="onSubmit">
       <AppField :label="t('Name')">
-        <template #default="{ id }">
-          <input
-            :id="id"
-            v-model="name"
-            class="input"
-            :placeholder="t('Optional')"
-          />
-        </template>
+        <MiuixInput v-model="name" :placeholder="t('Optional')" />
       </AppField>
 
       <AppField :label="t('URL')">
-        <template #default="{ id }">
-          <input
-            :id="id"
-            v-model="url"
-            class="input"
-            :placeholder="t('Required')"
-          />
-        </template>
+        <MiuixInput v-model="url" :placeholder="t('Required')" />
       </AppField>
 
       <AppField :label="t('Secret')">

@@ -178,8 +178,14 @@
   inset: auto;
   width: max-content;
   min-width: 196px;
+  max-width: calc(100vw - var(--space-16));
   margin: 0;
   overflow: visible;
+}
+
+.menu.popover-menu:has([data-submenu-inline]) {
+  max-height: calc(100dvh - var(--space-16));
+  overflow-y: auto;
 }
 
 a.menu-item {
@@ -210,6 +216,8 @@ a.menu-item {
   top: calc(var(--space-6) * -1);
   width: max-content;
   min-width: 176px;
+  max-height: calc(100dvh - var(--space-16));
+  overflow-y: auto;
 }
 
 .menu-item.danger {
@@ -746,34 +754,16 @@ a.nav-line {
 
 .input,
 .select {
+  box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-14);
-  font-size: var(--text-md);
-  color: var(--text);
-  background: var(--inset);
-  border: 2px solid transparent;
-  border-radius: var(--radius-card);
-  transition: border-color var(--transition-fast), background var(--transition-fast);
-}
-
-input.input,
-.select:not(.inline),
-.m-input:not(:has(> .m-input__content)),
-.m-input:has(> .m-input__content > input.m-input__field):not(:has(.m-input__label)) {
-  height: 44px;
-}
-
-.m-input:has(> .m-input__content):not(:has(.m-input__label)) {
-  min-height: 44px;
-  border-radius: var(--radius-card);
-}
-
-.m-input:not(:has(.m-input__label)) > .m-input__content > input.m-input__field {
-  height: 44px;
-  padding-block: var(--space-10) !important;
-  font-size: var(--text-md);
-  line-height: 1.4;
+  padding: var(--space-16);
+  font-size: var(--m-text-main-size);
+  line-height: 1.2;
+  color: var(--m-color-on-background);
+  background: var(--m-color-secondary-container);
+  border: 0;
+  border-radius: var(--m-radius-md);
+  transition: box-shadow var(--transition-fast), background var(--transition-fast);
 }
 
 .select {
@@ -786,13 +776,14 @@ input.input,
   width: auto;
   min-width: 136px;
   min-height: var(--control-height);
-  padding-inline: var(--space-12);
+  padding: var(--space-6) var(--space-12);
   font-size: var(--text-base);
+  line-height: 1.2;
   border-radius: var(--radius-control);
 }
 
 .input::placeholder {
-  color: var(--text-faint);
+  color: var(--m-color-on-secondary-container);
 }
 
 .input:focus,
@@ -802,7 +793,7 @@ input.input,
 
 .input:focus-visible,
 .select:focus-visible {
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--m-color-primary);
 }
 
 button.select {
@@ -818,7 +809,7 @@ button.select {
 }
 
 button.select[aria-expanded="true"] {
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--m-color-primary);
 }
 
 button.select:disabled,
@@ -880,7 +871,10 @@ button.select:disabled,
 
 .search-input input {
   min-height: 44px;
+  padding-block: var(--space-10);
   padding-inline: var(--space-40) var(--space-36);
+  font-size: var(--text-md);
+  line-height: 1.4;
   background: var(--inset-high);
   border-radius: var(--radius-pill);
 }
@@ -888,17 +882,6 @@ button.select:disabled,
 .search-input-clear {
   position: absolute;
   inset-inline-end: 6px;
-}
-
-.secret-input {
-  display: flex;
-  gap: var(--space-8);
-  align-items: center;
-}
-
-.secret-input > .input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Settings Rows */
@@ -922,14 +905,9 @@ button.select:disabled,
   color: var(--text-secondary);
 }
 
-.settings-row .icon-segmented,
 .settings-row .menu-anchor > .button,
 .settings-row .select.inline {
   width: 156px;
-}
-
-.settings-row .icon-segmented button {
-  flex: 1;
 }
 
 .settings-row .menu-anchor > .button {
@@ -982,38 +960,6 @@ button.settings-row:focus {
 button.settings-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-
-.icon-segmented {
-  display: inline-flex;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--inset);
-  border-radius: var(--radius-control);
-}
-
-.icon-segmented button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 28px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.icon-segmented button:hover {
-  color: var(--text);
-}
-
-.icon-segmented button.active {
-  color: var(--m-color-on-tertiary-container, var(--accent-strong));
-  background: var(--card);
-  box-shadow: var(--shadow-control);
 }
 
 /* Accent Color Swatches */
@@ -1321,25 +1267,6 @@ button.settings-row:focus-visible {
   padding: var(--space-8) var(--space-16) var(--space-6);
 }
 
-.m-button.btn-compact {
-  min-height: var(--control-height);
-  padding: var(--space-8) var(--space-16);
-  font-size: var(--text-base);
-}
-
-.m-button.btn-small {
-  min-width: auto;
-  min-height: 28px;
-  padding: var(--space-4) var(--space-12);
-  font-size: var(--text-sm);
-  border-radius: var(--radius-control);
-}
-
-.m-button.btn-danger {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
-
 [dir="rtl"] .data-line .value,
 [dir="rtl"] .server-row-url,
 [dir="rtl"] .peer-address,
@@ -1448,9 +1375,7 @@ button.settings-row:focus-visible {
     padding: var(--space-24) var(--space-20);
   }
 
-  .input,
-  .select,
-  .m-input:not(:has(.m-input__label)) > .m-input__content > input.m-input__field {
+  .search-input input {
     font-size: var(--text-lg);
   }
 }

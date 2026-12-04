@@ -35,8 +35,8 @@ const miuixType = computed<MiuixButtonType>(() =>
 
 const modifierClasses = computed(() => [
   styles.appButton,
-  props.size === "small" ? "btn-small" : "btn-compact",
-  props.variant === "danger" && "btn-danger",
+  props.size === "small" && styles.small,
+  props.variant === "danger" && styles.danger,
 ]);
 
 function onNativeClick(event: MouseEvent) {

@@ -1,28 +1,15 @@
 .group-card :global(.m-card) {
-  background: var(--card);
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
 .group-card :global(.m-card) > :global(* + *) {
-  border-top: 1px solid var(--m-color-divider-line, var(--border));
+  border-top: 1px solid var(--m-color-divider-line);
 }
 
 .link-row {
-  color: var(--m-color-on-background, var(--text));
+  color: var(--m-color-on-background);
   text-decoration: none;
-}
-
-.control-end :global(.icon-segmented),
-.control-end :global(.menu-anchor > .m-button),
-.control-end :global(.menu-anchor > .button),
-.control-end :global(.select.inline) {
-  width: 156px;
-}
-
-.control-end :global(.icon-segmented button) {
-  flex: 1;
 }
 
 .row-detail {
@@ -31,7 +18,7 @@
   text-overflow: ellipsis;
   font-size: var(--text-base);
   font-weight: var(--weight-normal);
-  color: var(--m-color-on-surface-variant-actions, var(--text-faint));
+  color: var(--m-color-on-surface-variant-actions);
   white-space: nowrap;
 }
 

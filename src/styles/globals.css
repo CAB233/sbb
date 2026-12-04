@@ -7,26 +7,26 @@
   --font-mono: ui-monospace, "SF Mono", menlo, consolas, "Apple Color Emoji", "Segoe UI Emoji", monospace;
 
   /* Miuix Light Surface & Content Tokens */
-  --bg: var(--m-color-surface, #f7f7f7);
-  --surface: var(--m-color-surface, #f7f7f7);
+  --bg: var(--m-color-surface);
+  --surface: var(--m-color-surface);
   --surface-bar: rgb(247 247 247 / 82%);
   --surface-floating: rgb(255 255 255 / 78%);
-  --card: var(--m-color-surface-container, #fff);
+  --card: var(--m-color-surface-container);
   --card-border: transparent;
-  --inset: var(--m-color-secondary-container, #f0f0f0);
-  --inset-high: var(--m-color-surface-container-high, #e8e8e8);
-  --text: var(--m-color-on-background, #000);
-  --text-secondary: var(--m-color-on-surface-variant-summary, rgb(0 0 0 / 60%));
-  --text-faint: var(--m-color-on-surface-variant-actions, rgb(0 0 0 / 40%));
-  --border: var(--m-color-divider-line, rgb(0 0 0 / 8%));
-  --border-strong: var(--m-color-outline, rgb(0 0 0 / 16%));
+  --inset: var(--m-color-secondary-container);
+  --inset-high: var(--m-color-surface-container-high);
+  --text: var(--m-color-on-background);
+  --text-secondary: var(--m-color-on-surface-variant-summary);
+  --text-faint: var(--m-color-on-surface-variant-actions);
+  --border: var(--m-color-divider-line);
+  --border-strong: var(--m-color-outline);
   --hover: rgb(0 0 0 / 4.5%);
 
   /* Default Miuix Accent (Miuix Blue) */
-  --accent: var(--m-color-primary, #3482ff);
+  --accent: var(--m-color-primary);
   --accent-strong: #1c6ef2;
-  --accent-soft: var(--m-color-tertiary-container, #eaf2ff);
-  --on-accent: var(--m-color-on-primary, #fff);
+  --accent-soft: var(--m-color-tertiary-container);
+  --on-accent: var(--m-color-on-primary);
 
   /* App Semantic Status Tokens (Miuix has no built-in success/warning/info) */
   --good: #25965d;
@@ -35,7 +35,7 @@
   --medium-soft: rgb(201 122 22 / 14%);
   --bad: #d95b38;
   --bad-soft: rgb(217 91 56 / 14%);
-  --danger: var(--m-color-error, #e94634);
+  --danger: var(--m-color-error);
   --danger-soft: rgb(233 70 52 / 11%);
   --info: #3482ff;
   --info-soft: rgb(52 130 255 / 12%);
@@ -43,7 +43,7 @@
 
   --highlight: rgb(52 130 255 / 18%);
 
-  --scrim: var(--m-color-window-dimming, rgb(0 0 0 / 30%));
+  --scrim: var(--m-color-window-dimming);
   --window-controls-surface: var(--surface);
   --window-controls-text: var(--text);
   --bright: #fff;
@@ -64,10 +64,10 @@
   --radius-md: 12px;
   --radius-control: 12px;
   --radius-lg: 14px;
-  --radius-card: var(--m-radius-md, 16px);
+  --radius-card: var(--m-radius-md);
   --radius-xl: 24px;
   --radius-dialog: 28px;
-  --radius-pill: var(--m-radius-full, 9999px);
+  --radius-pill: var(--m-radius-full);
 
   --control-height: 36px;
   --sidebar-width: 240px;
@@ -79,14 +79,14 @@
 
   /* Miuix Type Scale */
   --text-2xs: 10px;
-  --text-xs: var(--m-text-footnote2-size, 11px);
-  --text-sm: var(--m-text-footnote1-size, 13px);
-  --text-base: var(--m-text-body2-size, 14px);
+  --text-xs: var(--m-text-footnote2-size);
+  --text-sm: var(--m-text-footnote1-size);
+  --text-base: var(--m-text-body2-size);
   --text-md: 15px;
-  --text-lg: var(--m-text-body1-size, 16px);
-  --text-xl: var(--m-text-title4-size, 18px);
-  --text-2xl: var(--m-text-title2-size, 24px);
-  --text-3xl: var(--m-text-title1-size, 32px);
+  --text-lg: var(--m-text-body1-size);
+  --text-xl: var(--m-text-title4-size);
+  --text-2xl: var(--m-text-title2-size);
+  --text-3xl: var(--m-text-title1-size);
 
   --weight-normal: 400;
   --weight-medium: 500;
@@ -130,25 +130,13 @@
 .m-theme-dark {
   color-scheme: dark;
 
-  --bg: var(--m-color-surface, #000);
-  --surface: var(--m-color-surface, #000);
   --surface-bar: rgb(0 0 0 / 82%);
   --surface-floating: rgb(36 36 36 / 78%);
-  --card: var(--m-color-surface-container, #242424);
   --card-border: rgb(255 255 255 / 6%);
-  --inset: var(--m-color-secondary-container, #333);
-  --inset-high: var(--m-color-surface-container-highest, #2d2d2d);
-  --text: var(--m-color-on-background, rgb(255 255 255 / 90%));
-  --text-secondary: var(--m-color-on-surface-variant-summary, rgb(255 255 255 / 55%));
-  --text-faint: var(--m-color-on-surface-variant-actions, rgb(255 255 255 / 40%));
-  --border: var(--m-color-divider-line, rgb(255 255 255 / 10%));
-  --border-strong: var(--m-color-outline, rgb(255 255 255 / 20%));
+  --inset-high: var(--m-color-surface-container-highest);
   --hover: rgb(255 255 255 / 6%);
 
-  --accent: var(--m-color-primary, #277af7);
   --accent-strong: #559bff;
-  --accent-soft: var(--m-color-tertiary-container, #2b3b54);
-  --on-accent: var(--m-color-on-primary, #fff);
 
   --good: #4cc38a;
   --good-soft: rgb(76 195 138 / 16%);

@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { MiuixArrowPreference, MiuixBasicComponent, MiuixCard, MiuixSmallTitle } from "miuix-vue";
+import {
+  MiuixArrowPreference,
+  MiuixBasicComponent,
+  MiuixCard,
+  MiuixDropdownPreference,
+  MiuixSmallTitle,
+} from "miuix-vue";
 
 import { navigate, type AccentPreference, type ThemePreference } from "../../app/context";
 import { useI18n } from "../../app/i18n";
-import { AccentMenu, AppIcon, LanguageSelect, ThemeSelect } from "../../components/ui";
+import { AccentMenu, AppIcon } from "../../components/ui";
 import styles from "../SettingsView.module.css";
+import { useLanguageDropdown, useThemeDropdown } from "./preferenceDropdowns";
 import SettingsPageHeader from "./SettingsPageHeader.vue";
 
 const { theme, accent } = defineProps<{
@@ -18,6 +25,15 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { items: themeItems, index: themeIndex, select: selectTheme } = useThemeDropdown(
+  () => theme,
+  (next) => emit("themeChange", next),
+);
+const {
+  items: languageItems,
+  index: languageIndex,
+  select: selectLanguage,
+} = useLanguageDropdown();
 </script>
 
 <template>
@@ -25,38 +41,25 @@ const { t } = useI18n();
     <SettingsPageHeader :title="t('Preferences')" />
     <div class="settings-stack">
       <MiuixCard :class="styles.groupCard">
-        <MiuixBasicComponent :title="t('Appearance')">
-          <template #start>
-            <AppIcon name="brightness_auto" :size="20" color="var(--text-secondary)" />
-          </template>
-          <template #end>
-            <div :class="styles.controlEnd">
-              <ThemeSelect :model-value="theme" @update:model-value="emit('themeChange', $event)" />
-            </div>
-          </template>
-        </MiuixBasicComponent>
+        <MiuixDropdownPreference
+          :title="t('Appearance')"
+          :items="themeItems"
+          :model-value="themeIndex"
+          @update:model-value="selectTheme"
+        />
 
         <MiuixBasicComponent :title="t('Theme')">
-          <template #start>
-            <AppIcon name="palette" :size="20" color="var(--text-secondary)" />
-          </template>
           <template #end>
-            <div :class="styles.controlEnd">
-              <AccentMenu :model-value="accent" @update:model-value="emit('accentChange', $event)" />
-            </div>
+            <AccentMenu :model-value="accent" @update:model-value="emit('accentChange', $event)" />
           </template>
         </MiuixBasicComponent>
 
-        <MiuixBasicComponent :title="t('Language')">
-          <template #start>
-            <AppIcon name="language" :size="20" color="var(--text-secondary)" />
-          </template>
-          <template #end>
-            <div :class="styles.controlEnd">
-              <LanguageSelect />
-            </div>
-          </template>
-        </MiuixBasicComponent>
+        <MiuixDropdownPreference
+          :title="t('Language')"
+          :items="languageItems"
+          :model-value="languageIndex"
+          @update:model-value="selectLanguage"
+        />
       </MiuixCard>
 
       <div class="miuix-section">

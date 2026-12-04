@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
         </AppIconButton>
       </template>
       <template v-if="readOnly" #controls>
-        <AppButton :disabled="content === null" @click="copyContent">
+        <AppButton size="small" :disabled="content === null" @click="copyContent">
           {{ t("Copy") }}
         </AppButton>
       </template>
