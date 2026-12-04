@@ -1,4 +1,4 @@
 :root {
-  --font-sans: system-ui, -apple-system, blinkmacsystemfont, "PingFang SC", "PingFang TC", "Noto Sans SC", "Noto Sans TC", "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", menlo, consolas, "Apple Color Emoji", "Segoe UI Emoji", monospace;
+  --font-sans: system-ui, -apple-system, blinkmacsystemfont, sans-serif, "PingFang SC", "PingFang TC", "Noto Sans SC", "Noto Sans TC", "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-mono: ui-monospace, monospace, "SF Mono", menlo, consolas, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
 }

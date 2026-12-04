@@ -15,7 +15,7 @@ export interface TerminalThemeEntry {
   theme: ITheme;
 }
 
-export const DEFAULT_TERMINAL_FONT = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+export const DEFAULT_TERMINAL_FONT = "ui-monospace, monospace, SFMono-Regular, Menlo, Consolas";
 
 // Default themes, matching sing-box-for-apple (light: Alabaster, dark: Afterglow).
 const ALABASTER: TerminalThemeEntry = {
