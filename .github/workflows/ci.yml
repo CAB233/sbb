@@ -3,7 +3,19 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".agents/**"
+      - "skills-lock.json"
+      - ".github/workflows/release-archive.yml"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".agents/**"
+      - "skills-lock.json"
+      - ".github/workflows/release-archive.yml"
 
 jobs:
   check:
@@ -22,3 +34,4 @@ jobs:
       - run: nub run lint:css
       - run: nub run test
       - run: nub run build
+      - run: nub run build:system-fonts
