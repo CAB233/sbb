@@ -66,7 +66,7 @@ function onBackdropPointerDown(event: PointerEvent) {
 </script>
 
 <template>
-  <div v-if="open && isMobile" class="page">
+  <div v-if="open && isMobile" class="page" data-swipe-nav-ignore>
     <MiuixTopAppBar
       class="miuix-top-bar"
       :class="styles.mobileBar"

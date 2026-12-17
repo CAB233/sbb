@@ -209,7 +209,15 @@ export function isLocalReportsPage(page: string): boolean {
   );
 }
 
-export function isTopLevelPage(page: Route["page"]): boolean {
+export type TopLevelPage =
+  | "overview"
+  | "groups"
+  | "connections"
+  | "logs"
+  | "tools"
+  | "settings";
+
+export function isTopLevelPage(page: string): page is TopLevelPage {
   return (
     page === "overview" ||
     page === "groups" ||

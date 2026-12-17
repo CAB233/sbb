@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { computed, shallowRef, useTemplateRef, watch, type Component } from "vue";
+
 import type { ServersState } from "../../api/config";
 import type { AccentPreference, ThemePreference } from "../../app/context";
-import type { Route } from "../../app/router";
+import { useSwipeNavigation, type NavStep, type PagerPeekSide } from "../../app/navGestures";
+import { isTopLevelPage, type Route, type TopLevelPage } from "../../app/router";
 import styles from "../../App.module.css";
 import ConnectionsView from "../../views/ConnectionsView.vue";
 import {
@@ -39,22 +42,149 @@ import TailscaleEndpointView from "../../views/TailscaleView.vue";
 import { NetworkQualityView, STUNTestView, ToolsView } from "../../views/ToolsView";
 import UsbipView from "../../views/UsbipView.vue";
 
-defineProps<{
+const TOP_LEVEL_VIEWS: Record<TopLevelPage, Component> = {
+  overview: OverviewView,
+  groups: GroupsView,
+  connections: ConnectionsView,
+  logs: LogsView,
+  tools: ToolsView,
+  settings: SettingsView,
+};
+
+const {
+  route,
+  theme,
+  accent,
+  serversState,
+  prevPage = null,
+  nextPage = null,
+} = defineProps<{
   route: Route;
   theme: ThemePreference;
   accent: AccentPreference;
   serversState: ServersState;
+  prevPage?: TopLevelPage | null;
+  nextPage?: TopLevelPage | null;
 }>();
 
 const emit = defineEmits<{
   themeChange: [theme: ThemePreference];
   accentChange: [accent: AccentPreference];
   serversChange: [state: ServersState];
+  swipeStep: [step: NavStep];
 }>();
+
+const contentRef = useTemplateRef<HTMLElement>("content");
+const trackRef = useTemplateRef<HTMLDivElement>("track");
+const suppressedEnterPage = shallowRef<TopLevelPage | null>(null);
+
+const activeTopLevelPage = computed<TopLevelPage | null>(() =>
+  isTopLevelPage(route.page) ? route.page : null,
+);
+
+const pagerEnabled = computed(
+  () => activeTopLevelPage.value !== null && prevPage !== null && nextPage !== null,
+);
+
+const { phase, offsetPx, peekSide, peekStep, acknowledgeNavigation, reset } = useSwipeNavigation(
+  contentRef,
+  {
+    enabled: pagerEnabled,
+    track: trackRef,
+    onCommit: (step) => emit("swipeStep", step),
+  },
+);
+
+watch(
+  () => route.page,
+  (nextRoutePage) => {
+    if (phase.value === "awaiting-route" && isTopLevelPage(nextRoutePage)) {
+      suppressedEnterPage.value = nextRoutePage;
+      acknowledgeNavigation();
+    } else {
+      suppressedEnterPage.value = null;
+      reset();
+    }
+  },
+);
+
+interface PagerPaneItem {
+  page: TopLevelPage;
+  slot: "center" | PagerPeekSide;
+  isPeek: boolean;
+  suppressEnter: boolean;
+}
+
+const visiblePanes = computed<PagerPaneItem[]>(() => {
+  const activePage = activeTopLevelPage.value;
+  if (activePage === null) {
+    return [];
+  }
+  const panes: PagerPaneItem[] = [
+    {
+      page: activePage,
+      slot: "center",
+      isPeek: false,
+      suppressEnter: suppressedEnterPage.value === activePage,
+    },
+  ];
+  if (peekSide.value !== null && peekStep.value !== null) {
+    const neighbor = peekStep.value === 1 ? nextPage : prevPage;
+    if (neighbor !== null && neighbor !== activePage) {
+      panes.push({
+        page: neighbor,
+        slot: peekSide.value,
+        isPeek: true,
+        suppressEnter: true,
+      });
+    }
+  }
+  return panes;
+});
+
+const pagerTrackClasses = computed(() => [
+  styles.pagerTrack,
+  (phase.value === "dragging" || phase.value === "awaiting-route") && styles.pagerTrackDragging,
+  (phase.value === "settling-cancel" || phase.value === "settling-commit") &&
+    styles.pagerTrackSettling,
+]);
+
+const pagerTrackStyle = computed(() =>
+  phase.value === "idle" ? undefined : { "--pager-offset": `${offsetPx.value}px` },
+);
 </script>
 
 <template>
-  <main :class="styles.content">
+  <main
+    v-if="pagerEnabled"
+    ref="content"
+    :class="[styles.content, styles.pagerContent]"
+  >
+    <div
+      ref="track"
+      :class="pagerTrackClasses"
+      :style="pagerTrackStyle"
+    >
+      <div
+        v-for="pane in visiblePanes"
+        :key="pane.page"
+        :class="[
+          styles.pagerPane,
+          pane.slot === 'left' && styles.pagerPaneLeft,
+          pane.slot === 'right' && styles.pagerPaneRight,
+          pane.suppressEnter && styles.pagerPaneStatic,
+        ]"
+        :aria-hidden="pane.isPeek || undefined"
+      >
+        <component :is="TOP_LEVEL_VIEWS[pane.page]" />
+      </div>
+    </div>
+  </main>
+
+  <main
+    v-else
+    :class="styles.content"
+  >
     <OverviewView v-if="route.page === 'overview'" />
     <GroupsView v-else-if="route.page === 'groups'" />
     <ConnectionsView v-else-if="route.page === 'connections'" />

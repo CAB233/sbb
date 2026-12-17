@@ -179,9 +179,54 @@
 .content {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-gutter: stable;
   overscroll-behavior: none;
+}
+
+.pager-content {
+  position: relative;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.pager-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pager-track-dragging {
+  transform: translateX(var(--pager-offset, 0));
+  will-change: transform;
+}
+
+.pager-track-settling {
+  transform: translateX(var(--pager-offset, 0));
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.pager-pane {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  background: var(--bg);
+}
+
+.pager-pane-left {
+  pointer-events: none;
+  transform: translateX(-100%);
+}
+
+.pager-pane-right {
+  pointer-events: none;
+  transform: translateX(100%);
+}
+
+.pager-pane-static > :global(.page) {
+  animation: none;
 }
 
 .connecting-view {

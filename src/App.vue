@@ -45,6 +45,7 @@ import {
 import { showError } from "./app/errorStore";
 import { RECONNECT_GRACE_MS } from "./app/hooks";
 import { provideI18n } from "./app/i18n";
+import { stepNavDestination, type NavStep } from "./app/navGestures";
 import {
   isLocalReportsPage,
   isStartedOnlyToolsSubpage,
@@ -52,6 +53,7 @@ import {
   routeTitle,
   useHashRoute,
   type NavDestination,
+  type TopLevelPage,
 } from "./app/router";
 import DesktopRemoteControls from "./components/DesktopRemoteControls.vue";
 import DesktopServerPicker from "./components/DesktopServerPicker.vue";
@@ -704,6 +706,28 @@ const showMobileBottomNav = computed(
   () => desktop.value === null && isMobile.value && isTopLevelPage(route.value.page),
 );
 
+const mobileSwipeNeighbors = computed<{
+  prev: TopLevelPage | null;
+  next: TopLevelPage | null;
+}>(() => {
+  if (!showMobileBottomNav.value) {
+    return { prev: null, next: null };
+  }
+  const prev = stepNavDestination(navDestinations.value, -1)?.page ?? null;
+  const next = stepNavDestination(navDestinations.value, 1)?.page ?? null;
+  return {
+    prev: prev !== null && isTopLevelPage(prev) ? prev : null,
+    next: next !== null && isTopLevelPage(next) ? next : null,
+  };
+});
+
+function stepTopLevelRoute(step: NavStep) {
+  const next = stepNavDestination(navDestinations.value, step);
+  if (next) {
+    navigate(next.page);
+  }
+}
+
 // Web uptime (shared by AppSidebar & MobileTopBar)
 const startedAt = shallowRef<number | null>(null);
 
@@ -967,9 +991,12 @@ const showTailscaleSSH = computed(
         :theme="theme"
         :accent="accent"
         :servers-state="serversState"
+        :prev-page="mobileSwipeNeighbors.prev"
+        :next-page="mobileSwipeNeighbors.next"
         @theme-change="updateTheme"
         @accent-change="updateAccent"
         @servers-change="updateServers"
+        @swipe-step="stepTopLevelRoute"
       />
 
       <!-- Web Mobile Miuix Bottom Navigation Bar -->

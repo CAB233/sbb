@@ -6,6 +6,7 @@ import type { ServerInfo } from "../../api/daemon";
 import { navigate } from "../../app/context";
 import { useDismiss } from "../../app/hooks";
 import { useI18n } from "../../app/i18n";
+import { stepNavDestination, useWheelNavigation, type NavStep } from "../../app/navGestures";
 import type { NavDestination, Route } from "../../app/router";
 import styles from "../../App.module.css";
 import { AppIcon, StateDot } from "../ui";
@@ -42,10 +43,23 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const serverPickerOpen = shallowRef(false);
+const sidebarRef = useTemplateRef<HTMLElement>("sidebar");
 const serverPickerRef = useTemplateRef<HTMLDivElement>("serverPicker");
 
 useDismiss(serverPickerRef, serverPickerOpen, () => {
   serverPickerOpen.value = false;
+});
+
+function onWheelStep(step: NavStep) {
+  const next = stepNavDestination(navDestinations, step);
+  if (next) {
+    navigate(next.page);
+  }
+}
+
+useWheelNavigation(sidebarRef, {
+  enabled: () => !serverPickerOpen.value && navDestinations.length > 1,
+  onStep: onWheelStep,
 });
 
 watch(
@@ -67,7 +81,10 @@ function onManageServers() {
 </script>
 
 <template>
-  <nav :class="[styles.sidebar, !isDesktop && styles.webSidebar]">
+  <nav
+    ref="sidebar"
+    :class="[styles.sidebar, !isDesktop && styles.webSidebar]"
+  >
     <div
       v-if="isDesktop"
       :class="styles.sidebarTitlebar"
